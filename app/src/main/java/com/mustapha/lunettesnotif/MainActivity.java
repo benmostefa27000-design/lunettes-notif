@@ -1,0 +1,263 @@
+package com.mustapha.lunettesnotif;
+
+import android.Manifest;
+import android.app.Activity;
+import android.app.AlertDialog;
+import android.app.TimePickerDialog;
+import android.content.Context;
+import android.content.Intent;
+import android.content.SharedPreferences;
+import android.net.Uri;
+import android.os.Build;
+import android.os.Bundle;
+import android.provider.Settings;
+import android.text.Editable;
+import android.text.TextWatcher;
+import android.util.TypedValue;
+import android.view.View;
+import android.widget.Button;
+import android.widget.CompoundButton;
+import android.widget.EditText;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.SeekBar;
+import android.widget.Switch;
+import android.widget.TextView;
+
+import java.util.List;
+
+public class MainActivity extends Activity {
+    private TextView statusAccess;
+    private TextView statusGlasses;
+    private TextView speedLabel;
+    private Button quietStartBtn;
+    private Button quietEndBtn;
+    private Speaker testSpeaker;
+
+    private int dp(int v) {
+        return (int) TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, v,
+                getResources().getDisplayMetrics());
+    }
+
+    private TextView label(String t, boolean bold) {
+        TextView tv = new TextView(this);
+        tv.setText(t);
+        tv.setTextSize(bold ? 17 : 14);
+        if (bold) tv.setPadding(0, dp(18), 0, dp(4));
+        else tv.setPadding(0, dp(4), 0, dp(4));
+        return tv;
+    }
+
+    private Button button(String t, View.OnClickListener l) {
+        Button b = new Button(this);
+        b.setText(t);
+        b.setOnClickListener(l);
+        return b;
+    }
+
+    private Switch toggle(String t, boolean checked, final String key) {
+        Switch s = new Switch(this);
+        s.setText(t);
+        s.setChecked(checked);
+        s.setPadding(0, dp(8), 0, dp(8));
+        s.setOnCheckedChangeListener(new CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(CompoundButton b, boolean on) {
+                Prefs.sp(MainActivity.this).edit().putBoolean(key, on).apply();
+                refresh();
+            }
+        });
+        return s;
+    }
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        setTitle("Lunettes Notif");
+
+        ScrollView sv = new ScrollView(this);
+        LinearLayout root = new LinearLayout(this);
+        root.setOrientation(LinearLayout.VERTICAL);
+        root.setPadding(dp(16), dp(8), dp(16), dp(24));
+        sv.addView(root);
+        setContentView(sv);
+
+        final Context c = this;
+        SharedPreferences sp = Prefs.sp(this);
+
+        // --- Etat ---
+        root.addView(label("État", true));
+        statusAccess = label("", false);
+        statusGlasses = label("", false);
+        root.addView(statusAccess);
+        root.addView(statusGlasses);
+        root.addView(button("1. Autoriser l'accès aux notifications", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+            }
+        }));
+        root.addView(button("2. Ne pas mettre l'appli en veille (batterie)", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    Intent i = new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                            Uri.parse("package:" + getPackageName()));
+                    startActivity(i);
+                } catch (Throwable t) {
+                    startActivity(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS));
+                }
+            }
+        }));
+        root.addView(button("Tester dans les lunettes", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this);
+                testSpeaker.speak("Test. Les notifications de ton téléphone seront lues dans tes lunettes.");
+            }
+        }));
+
+        // --- Lecture ---
+        root.addView(label("Lecture", true));
+        root.addView(toggle("Lecture des notifications activée", Prefs.enabled(c), "enabled"));
+        root.addView(toggle("Seulement si les lunettes sont connectées", Prefs.onlyGlasses(c), "onlyGlasses"));
+        root.addView(toggle("Seulement quand l'écran est éteint", Prefs.onlyScreenOff(c), "onlyScreenOff"));
+
+        root.addView(label("Ce qui est lu :", false));
+        RadioGroup rg = new RadioGroup(this);
+        String[] modes = {"Appli + titre + message", "Appli + titre (sans le message)", "Juste le nom de l'appli"};
+        for (int i = 0; i < modes.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setText(modes[i]);
+            rb.setId(1000 + i);
+            rg.addView(rb);
+        }
+        rg.check(1000 + Prefs.mode(c));
+        rg.setOnCheckedChangeListener(new RadioGroup.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(RadioGroup g, int id) {
+                Prefs.sp(MainActivity.this).edit().putInt("mode", id - 1000).apply();
+            }
+        });
+        root.addView(rg);
+
+        speedLabel = label("", false);
+        root.addView(speedLabel);
+        SeekBar sb = new SeekBar(this);
+        sb.setMax(120); // 60% .. 180%
+        sb.setProgress(Prefs.speed(c) - 60);
+        speedLabel.setText("Vitesse de lecture : " + Prefs.speed(c) + " %");
+        sb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                int v = p + 60;
+                speedLabel.setText("Vitesse de lecture : " + v + " %");
+                if (user) Prefs.sp(MainActivity.this).edit().putInt("speed", v).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        root.addView(sb);
+
+        // --- Applis ---
+        root.addView(label("Applis", true));
+        root.addView(button("Choisir les applis lues", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, AppsActivity.class));
+            }
+        }));
+
+        // --- Heures calmes ---
+        root.addView(label("Heures calmes", true));
+        root.addView(toggle("Ne rien lire pendant cette plage", Prefs.quiet(c), "quiet"));
+        LinearLayout qrow = new LinearLayout(this);
+        qrow.setOrientation(LinearLayout.HORIZONTAL);
+        quietStartBtn = button("", new View.OnClickListener() {
+            @Override public void onClick(View v) { pickTime("quietStart", Prefs.quietStart(c)); }
+        });
+        quietEndBtn = button("", new View.OnClickListener() {
+            @Override public void onClick(View v) { pickTime("quietEnd", Prefs.quietEnd(c)); }
+        });
+        qrow.addView(quietStartBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        qrow.addView(quietEndBtn, new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+        root.addView(qrow);
+
+        // --- Detection des lunettes ---
+        root.addView(label("Détection des lunettes", true));
+        root.addView(label("Mots-clés du nom Bluetooth (séparés par des virgules). Vide = n'importe quel casque Bluetooth.", false));
+        EditText kw = new EditText(this);
+        kw.setText(Prefs.keywords(c));
+        kw.setSingleLine(true);
+        kw.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c2) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b2, int c2) {}
+            @Override public void afterTextChanged(Editable e) {
+                Prefs.sp(MainActivity.this).edit().putString("keywords", e.toString()).apply();
+                refresh();
+            }
+        });
+        root.addView(kw);
+        root.addView(button("Voir les appareils audio Bluetooth connectés", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                List<String> names = Util.btOutputs(MainActivity.this);
+                String msg = names.isEmpty()
+                        ? "Aucun appareil audio Bluetooth connecté.\nVérifie que les lunettes sont bien connectées au téléphone."
+                        : TextUtilsJoin(names);
+                new AlertDialog.Builder(MainActivity.this)
+                        .setTitle("Appareils audio Bluetooth")
+                        .setMessage(msg)
+                        .setPositiveButton("OK", null)
+                        .show();
+            }
+        }));
+
+        if (Build.VERSION.SDK_INT >= 31
+                && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 1);
+        }
+    }
+
+    private static String TextUtilsJoin(List<String> names) {
+        StringBuilder sb = new StringBuilder();
+        for (String n : names) {
+            if (sb.length() > 0) sb.append("\n");
+            sb.append("• ").append(n.isEmpty() ? "(sans nom)" : n);
+        }
+        return sb.toString();
+    }
+
+    private void pickTime(final String key, int current) {
+        new TimePickerDialog(this, new TimePickerDialog.OnTimeSetListener() {
+            @Override public void onTimeSet(android.widget.TimePicker p, int h, int m) {
+                Prefs.sp(MainActivity.this).edit().putInt(key, h * 60 + m).apply();
+                refresh();
+            }
+        }, current / 60, current % 60, true).show();
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        refresh();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (testSpeaker != null) testSpeaker.shutdown();
+        super.onDestroy();
+    }
+
+    private void refresh() {
+        String enabled = Settings.Secure.getString(getContentResolver(), "enabled_notification_listeners");
+        boolean access = enabled != null && enabled.contains(getPackageName());
+        statusAccess.setText(access
+                ? "✅ Accès aux notifications : accordé"
+                : "❌ Accès aux notifications : à autoriser (bouton 1)");
+
+        String g = Util.glassesName(this);
+        List<String> bt = Util.btOutputs(this);
+        if (g != null) statusGlasses.setText("✅ Lunettes connectées : " + (g.isEmpty() ? "Bluetooth" : g));
+        else if (!bt.isEmpty()) statusGlasses.setText("⚠️ Bluetooth audio connecté, mais le nom ne correspond pas aux mots-clés");
+        else statusGlasses.setText("⚠️ Lunettes non détectées (aucun audio Bluetooth connecté)");
+
+        quietStartBtn.setText("De " + Util.fmtTime(Prefs.quietStart(this)));
+        quietEndBtn.setText("À " + Util.fmtTime(Prefs.quietEnd(this)));
+    }
+}

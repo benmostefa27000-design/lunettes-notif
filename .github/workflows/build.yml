@@ -1,0 +1,45 @@
+name: Build APK
+
+on:
+  push:
+    branches: ['**']
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+
+      - name: Build
+        run: gradle :app:assembleRelease --no-daemon
+
+      - name: Rename APK
+        run: cp app/build/outputs/apk/release/app-release.apk LunettesNotif.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LunettesNotif
+          path: LunettesNotif.apk
+
+      - name: Publish release (lien direct de téléchargement)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          gh release delete lunettes-latest --yes --cleanup-tag || true
+          gh release create lunettes-latest LunettesNotif.apk \
+            --title "Lunettes Notif" \
+            --notes "Dernier build" \
+            --target "${{ github.sha }}"
