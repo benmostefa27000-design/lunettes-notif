@@ -4,6 +4,8 @@ import android.content.Context;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
+import android.media.session.MediaSession;
+import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
@@ -38,13 +40,23 @@ final class Speaker {
     private int counter = 0;
     private AudioFocusRequest focusReq;
     private String appliedVoice = null;
+    private final boolean tapStop;
+    private MediaSession session;
+    private volatile Runnable onStopped;
     private final Map<String, Runnable> callbacks = new HashMap<>();
 
-    Speaker(Context c) {
+    Speaker(Context c) { this(c, false); }
+
+    /** tapStop = true: un appui play/pause (tap sur la branche des lunettes) coupe la lecture en cours. */
+    Speaker(Context c, boolean tapStop) {
+        this.tapStop = tapStop;
         ctx = c.getApplicationContext();
         am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         main.post(new Runnable() {
-            @Override public void run() { init(GOOGLE_TTS); }
+            @Override public void run() {
+                init(GOOGLE_TTS);
+                if (Speaker.this.tapStop) createSession();
+            }
         });
     }
 
@@ -84,6 +96,60 @@ final class Speaker {
             }
         };
         tts = (engine == null) ? new TextToSpeech(ctx, l) : new TextToSpeech(ctx, l, engine);
+    }
+
+    void setOnStopped(Runnable r) { onStopped = r; }
+
+    private void createSession() {
+        try {
+            session = new MediaSession(ctx, "LunettesNotif");
+            session.setCallback(new MediaSession.Callback() {
+                @Override public void onPlay() { stopAll(); }
+                @Override public void onPause() { stopAll(); }
+                @Override public void onStop() { stopAll(); }
+                @Override public void onSkipToNext() { stopAll(); }
+                @Override public void onSkipToPrevious() { stopAll(); }
+            }, main);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void activateSession() {
+        try {
+            if (session == null || !Prefs.tapStop(ctx)) return;
+            session.setPlaybackState(new PlaybackState.Builder()
+                    .setActions(PlaybackState.ACTION_PLAY | PlaybackState.ACTION_PAUSE
+                            | PlaybackState.ACTION_PLAY_PAUSE | PlaybackState.ACTION_STOP
+                            | PlaybackState.ACTION_SKIP_TO_NEXT | PlaybackState.ACTION_SKIP_TO_PREVIOUS)
+                    .setState(PlaybackState.STATE_PLAYING, 0, 1f)
+                    .build());
+            session.setActive(true);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void deactivateSession() {
+        try {
+            if (session == null) return;
+            session.setPlaybackState(new PlaybackState.Builder()
+                    .setState(PlaybackState.STATE_STOPPED, 0, 1f).build());
+            session.setActive(false);
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Coupe tout: lecture en cours, file d'attente, resumes en attente. */
+    void stopAll() {
+        Runnable r;
+        synchronized (this) {
+            waiting.clear();
+            pending = 0;
+            synchronized (callbacks) { callbacks.clear(); }
+            try { if (tts != null) tts.stop(); } catch (Throwable ignored) {}
+            abandonFocus();
+            r = onStopped;
+        }
+        if (r != null) main.post(r);
     }
 
     private static boolean isInstalled(Voice v) {
@@ -218,6 +284,7 @@ final class Speaker {
             am.requestAudioFocus(focusReq);
         } catch (Throwable ignored) {
         }
+        activateSession();
     }
 
     private void abandonFocus() {
@@ -225,6 +292,7 @@ final class Speaker {
             if (focusReq != null) am.abandonAudioFocusRequest(focusReq);
         } catch (Throwable ignored) {
         }
+        deactivateSession();
     }
 
     synchronized void shutdown() {
@@ -235,5 +303,9 @@ final class Speaker {
             tts = null;
         }
         abandonFocus();
+        try {
+            if (session != null) { session.release(); session = null; }
+        } catch (Throwable ignored) {
+        }
     }
 }

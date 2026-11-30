@@ -49,7 +49,13 @@ public class NotifService extends NotificationListenerService {
     @Override
     public void onCreate() {
         super.onCreate();
-        speaker = new Speaker(this);
+        speaker = new Speaker(this, true);
+        speaker.setOnStopped(new Runnable() {
+            @Override public void run() {
+                synchronized (buffer) { buffer.clear(); }
+                handler.removeCallbacks(flushRunnable);
+            }
+        });
     }
 
     @Override
