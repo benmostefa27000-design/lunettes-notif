@@ -108,22 +108,16 @@ public class NotifService extends NotificationListenerService {
         speaker.speak(say);
     }
 
+    /** Phrase naturelle: "Marie sur WhatsApp, salut ca va". */
     private String compose(Context c, String app, String title, String text) {
         int mode = Prefs.mode(c);
+        if (mode == 2) return "Notification " + app;
+        boolean hasTitle = !title.isEmpty() && !title.equalsIgnoreCase(app);
         StringBuilder sb = new StringBuilder();
-        add(sb, app);
-        if (mode == 2) {
-            return sb.length() == 0 ? "Notification" : "Notification " + sb;
-        }
-        if (!title.equalsIgnoreCase(app)) add(sb, title);
-        if (mode == 0) add(sb, text);
+        if (hasTitle) sb.append(title).append(" sur ").append(app);
+        else sb.append(app);
+        if (mode == 0 && !text.isEmpty()) sb.append(", ").append(text);
         return sb.toString();
-    }
-
-    private static void add(StringBuilder sb, String part) {
-        if (part == null || part.isEmpty()) return;
-        if (sb.length() > 0) sb.append(". ");
-        sb.append(part);
     }
 
     private boolean isDuplicate(String key) {

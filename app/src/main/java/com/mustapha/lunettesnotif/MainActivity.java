@@ -155,6 +155,22 @@ public class MainActivity extends Activity {
         });
         root.addView(sb);
 
+        // --- Voix ---
+        root.addView(label("Voix", true));
+        root.addView(label("Par défaut, la meilleure voix française installée est utilisée. Pour une voix plus naturelle, télécharge une voix Google « haute qualité » dans les réglages vocaux.", false));
+        root.addView(button("Choisir la voix", new View.OnClickListener() {
+            @Override public void onClick(View v) { chooseVoice(); }
+        }));
+        root.addView(button("Réglages voix du téléphone (installer d'autres voix)", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new Intent("com.android.settings.TTS_SETTINGS"));
+                } catch (Throwable t) {
+                    startActivity(new Intent(Settings.ACTION_SETTINGS));
+                }
+            }
+        }));
+
         // --- Applis ---
         root.addView(label("Applis", true));
         root.addView(button("Choisir les applis lues", new View.OnClickListener() {
@@ -212,6 +228,32 @@ public class MainActivity extends Activity {
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 1);
         }
+    }
+
+    private void chooseVoice() {
+        if (testSpeaker == null) testSpeaker = new Speaker(this);
+        final List<String[]> choices = testSpeaker.voiceChoices();
+        if (choices.isEmpty()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Voix")
+                    .setMessage("Le moteur vocal démarre ou aucune voix n'est installée. Réessaie dans quelques secondes.")
+                    .setPositiveButton("OK", null)
+                    .show();
+            return;
+        }
+        final String[] labels = new String[choices.size() + 1];
+        labels[0] = "Automatique (meilleure voix)";
+        for (int i = 0; i < choices.size(); i++) labels[i + 1] = choices.get(i)[0];
+        new AlertDialog.Builder(this)
+                .setTitle("Choisis une voix")
+                .setItems(labels, new android.content.DialogInterface.OnClickListener() {
+                    @Override public void onClick(android.content.DialogInterface d, int which) {
+                        String name = which == 0 ? "" : choices.get(which - 1)[1];
+                        Prefs.sp(MainActivity.this).edit().putString("voice", name).apply();
+                        testSpeaker.speak("Marie sur WhatsApp, salut, ça va ? Tu viens ce soir ?");
+                    }
+                })
+                .show();
     }
 
     private static String TextUtilsJoin(List<String> names) {

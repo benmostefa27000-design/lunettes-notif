@@ -8,13 +8,19 @@ import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 
 import java.util.ArrayList;
+import java.util.Collections;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /** Lit du texte a voix haute; le son part vers les lunettes si elles sont l'appareil audio actif. */
 final class Speaker {
+    private static final String GOOGLE_TTS = "com.google.android.tts";
+
     private final Context ctx;
     private final AudioManager am;
     private final Handler main = new Handler(Looper.getMainLooper());
@@ -29,20 +35,34 @@ final class Speaker {
     private int pending = 0;
     private int counter = 0;
     private AudioFocusRequest focusReq;
+    private String appliedVoice = null;
 
     Speaker(Context c) {
         ctx = c.getApplicationContext();
         am = (AudioManager) ctx.getSystemService(Context.AUDIO_SERVICE);
         main.post(new Runnable() {
-            @Override public void run() { init(); }
+            @Override public void run() { init(GOOGLE_TTS); }
         });
     }
 
-    private void init() {
-        tts = new TextToSpeech(ctx, new TextToSpeech.OnInitListener() {
+    /** engine = null pour le moteur par defaut du telephone. On essaie d'abord Google (voix plus naturelles). */
+    private void init(final String engine) {
+        TextToSpeech.OnInitListener l = new TextToSpeech.OnInitListener() {
             @Override public void onInit(int status) {
                 synchronized (Speaker.this) {
-                    if (status != TextToSpeech.SUCCESS || tts == null) return;
+                    if (status != TextToSpeech.SUCCESS || tts == null) {
+                        if (engine != null) {
+                            final TextToSpeech old = tts;
+                            tts = null;
+                            main.post(new Runnable() {
+                                @Override public void run() {
+                                    try { if (old != null) old.shutdown(); } catch (Throwable ignored) {}
+                                    init(null);
+                                }
+                            });
+                        }
+                        return;
+                    }
                     tts.setAudioAttributes(attrs);
                     int r = tts.setLanguage(Locale.getDefault());
                     if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
@@ -53,13 +73,81 @@ final class Speaker {
                         @Override public void onDone(String id) { finished(); }
                         @Override public void onError(String id) { finished(); }
                     });
+                    applyVoice();
                     ready = true;
                     for (String s : waiting) doSpeak(s);
                     waiting.clear();
                 }
             }
-        });
+        };
+        tts = (engine == null) ? new TextToSpeech(ctx, l) : new TextToSpeech(ctx, l, engine);
     }
+
+    private static boolean isInstalled(Voice v) {
+        return v.getFeatures() == null || !v.getFeatures().contains("notInstalled");
+    }
+
+    private List<Voice> candidateVoices() {
+        List<Voice> out = new ArrayList<>();
+        try {
+            Set<Voice> all = tts.getVoices();
+            if (all == null) return out;
+            String lang = Locale.getDefault().getLanguage();
+            for (Voice v : all) {
+                if (v.getLocale() != null && lang.equals(v.getLocale().getLanguage()) && isInstalled(v)) {
+                    out.add(v);
+                }
+            }
+            final String country = Locale.getDefault().getCountry();
+            Collections.sort(out, new Comparator<Voice>() {
+                @Override public int compare(Voice a, Voice b) {
+                    return score(b, country) - score(a, country);
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+        return out;
+    }
+
+    private static int score(Voice v, String country) {
+        int s = v.getQuality() * 10;
+        if (v.getLocale() != null && country.equals(v.getLocale().getCountry())) s += 5;
+        return s;
+    }
+
+    /** Applique la voix choisie, sinon la meilleure voix disponible dans la langue du telephone. */
+    private void applyVoice() {
+        try {
+            String wanted = Prefs.voice(ctx);
+            if (wanted.equals(appliedVoice)) return;
+            List<Voice> vs = candidateVoices();
+            Voice pick = null;
+            for (Voice v : vs) {
+                if (!wanted.isEmpty() && v.getName().equals(wanted)) { pick = v; break; }
+            }
+            if (pick == null && !vs.isEmpty()) pick = vs.get(0);
+            if (pick != null) tts.setVoice(pick);
+            appliedVoice = wanted;
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Voix proposees a l'utilisateur: "libelle" avec le nom technique apres |. Vide tant que le moteur n'est pas pret. */
+    synchronized List<String[]> voiceChoices() {
+        List<String[]> out = new ArrayList<>();
+        if (!ready) return out;
+        int i = 1;
+        for (Voice v : candidateVoices()) {
+            String q = v.getQuality() >= Voice.QUALITY_VERY_HIGH ? "très haute"
+                    : v.getQuality() >= Voice.QUALITY_HIGH ? "haute" : "normale";
+            String label = "Voix " + (i++) + " (" + v.getLocale().getCountry() + ", qualité " + q
+                    + (v.isNetworkConnectionRequired() ? ", internet" : "") + ")";
+            out.add(new String[]{label, v.getName()});
+        }
+        return out;
+    }
+
+    synchronized boolean isReady() { return ready; }
 
     synchronized void speak(String text) {
         if (text == null || text.trim().isEmpty()) return;
@@ -72,6 +160,7 @@ final class Speaker {
 
     private void doSpeak(String text) {
         if (pending >= 6) return; // evite l'embouteillage si beaucoup de notifs d'un coup
+        applyVoice();
         if (pending == 0) requestFocus();
         pending++;
         tts.setSpeechRate(Prefs.speed(ctx) / 100f);

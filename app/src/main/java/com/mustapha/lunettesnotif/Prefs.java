@@ -25,6 +25,8 @@ final class Prefs {
     /** Vitesse de lecture en pourcent (60 a 180). */
     static int speed(Context c) { return sp(c).getInt("speed", 100); }
     static boolean onlyScreenOff(Context c) { return sp(c).getBoolean("onlyScreenOff", false); }
+    /** Nom de la voix TTS choisie ("" = meilleure voix auto). */
+    static String voice(Context c) { return sp(c).getString("voice", ""); }
     static int maxChars(Context c) { return sp(c).getInt("maxChars", 220); }
 
     static Set<String> excluded(Context c) {
