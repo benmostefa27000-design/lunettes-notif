@@ -23,7 +23,7 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Appel a la voix: "Qui veux-tu appeler ?" -> nom -> "telephone ou WhatsApp ?" -> lance l'appel.
+ * Appel a la voix: "Qui appelle-t-on ?" -> nom -> "telephone ou WhatsApp ?" -> lance l'appel.
  * Se lance via l'assistant du telephone: "Ok Google, ouvre Appel Lunettes".
  */
 public class CallActivity extends Activity {
@@ -199,7 +199,8 @@ public class CallActivity extends Activity {
         List<Cand> out = new ArrayList<>();
         ContentResolver cr = getContentResolver();
         for (String h : heard) {
-            String q = h.trim();
+            String q = h.trim().replaceFirst(
+                    "(?i)^(appelle|appeler|appel|téléphone à|telephone a|contacte|contacter|passe un appel à|j'appelle)\\s+(à\\s+|a\\s+)?", "").trim();
             if (q.isEmpty()) continue;
             Cursor c = null;
             try {
