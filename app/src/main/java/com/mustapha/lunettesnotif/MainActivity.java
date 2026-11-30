@@ -115,6 +115,12 @@ public class MainActivity extends Activity {
             }
         }));
 
+        root.addView(button("Appeler à la voix (téléphone ou WhatsApp)", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, CallActivity.class));
+            }
+        }));
+
         // --- Lecture ---
         root.addView(label("Lecture", true));
         root.addView(toggle("Lecture des notifications activée", Prefs.enabled(c), "enabled"));

@@ -42,6 +42,7 @@
         <activity
             android:name=".CallActivity"
             android:exported="true"
+            android:icon="@drawable/ic_call"
             android:label="Appel Lunettes"
             android:taskAffinity="">
             <intent-filter>
