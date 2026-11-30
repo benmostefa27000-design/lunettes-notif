@@ -12,6 +12,8 @@ import android.speech.tts.Voice;
 
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
@@ -36,6 +38,7 @@ final class Speaker {
     private int counter = 0;
     private AudioFocusRequest focusReq;
     private String appliedVoice = null;
+    private final Map<String, Runnable> callbacks = new HashMap<>();
 
     Speaker(Context c) {
         ctx = c.getApplicationContext();
@@ -70,8 +73,8 @@ final class Speaker {
                     }
                     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                         @Override public void onStart(String id) {}
-                        @Override public void onDone(String id) { finished(); }
-                        @Override public void onError(String id) { finished(); }
+                        @Override public void onDone(String id) { finished(); fire(id); }
+                        @Override public void onError(String id) { finished(); fire(id); }
                     });
                     applyVoice();
                     ready = true;
@@ -160,12 +163,46 @@ final class Speaker {
 
     private void doSpeak(String text) {
         if (pending >= 6) return; // evite l'embouteillage si beaucoup de notifs d'un coup
+        doSpeakWith(text, null);
+    }
+
+    private void doSpeakWith(String text, Runnable after) {
         applyVoice();
         if (pending == 0) requestFocus();
         pending++;
         tts.setSpeechRate(Prefs.speed(ctx) / 100f);
-        int r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, "n" + (counter++));
-        if (r != TextToSpeech.SUCCESS) finished();
+        String id = "n" + (counter++);
+        if (after != null) {
+            synchronized (callbacks) { callbacks.put(id, after); }
+        }
+        int r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, id);
+        if (r != TextToSpeech.SUCCESS) {
+            finished();
+            fire(id);
+        }
+    }
+
+    private void fire(String id) {
+        Runnable r;
+        synchronized (callbacks) { r = callbacks.remove(id); }
+        if (r != null) main.post(r);
+    }
+
+    /** Lit le texte puis lance 'after' (sur le thread principal). Attend que le moteur soit pret. */
+    void speakThen(final String text, final Runnable after, final int tries) {
+        synchronized (this) {
+            if (ready) {
+                doSpeakWith(text, after);
+                return;
+            }
+        }
+        if (tries <= 0) {
+            main.post(after);
+            return;
+        }
+        main.postDelayed(new Runnable() {
+            @Override public void run() { speakThen(text, after, tries - 1); }
+        }, 250);
     }
 
     private synchronized void finished() {
