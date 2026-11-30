@@ -5,13 +5,18 @@ import android.content.Context;
 import android.content.pm.PackageManager;
 import android.media.AudioManager;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.Parcelable;
 import android.os.PowerManager;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
 import android.util.Log;
 
+import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.HashMap;
 import java.util.Iterator;
 import java.util.Map;
@@ -19,8 +24,27 @@ import java.util.Map;
 public class NotifService extends NotificationListenerService {
     private static final String TAG = "LunettesNotif";
 
+    private static final long QUIET_MS = 4000;  // on attend 4 s sans nouvelle notif avant de lire
+    private static final long MAX_MS = 15000;   // ...mais jamais plus de 15 s au total
+
+    private static final int OTHER = 0, MSG = 1, MAIL = 2;
+
+    private static final class Item {
+        final String app, title, text, say;
+        final int kind;
+        Item(String app, String title, String text, String say, int kind) {
+            this.app = app; this.title = title; this.text = text; this.say = say; this.kind = kind;
+        }
+    }
+
     private Speaker speaker;
     private final Map<String, Long> recent = new HashMap<>();
+    private final Handler handler = new Handler(Looper.getMainLooper());
+    private final List<Item> buffer = new ArrayList<>();
+    private long firstAt = 0;
+    private final Runnable flushRunnable = new Runnable() {
+        @Override public void run() { flush(); }
+    };
 
     @Override
     public void onCreate() {
@@ -30,6 +54,7 @@ public class NotifService extends NotificationListenerService {
 
     @Override
     public void onDestroy() {
+        handler.removeCallbacks(flushRunnable);
         if (speaker != null) speaker.shutdown();
         super.onDestroy();
     }
@@ -105,7 +130,108 @@ public class NotifService extends NotificationListenerService {
 
         if (isDuplicate(pkg + "|" + title + "|" + text)) return;
 
-        speaker.speak(say);
+        Item it = new Item(app, clean(title), clean(text), say, kindOf(pkg, n.category, e));
+        if (!Prefs.group(c)) {
+            speaker.speak(say);
+            return;
+        }
+        enqueue(it);
+    }
+
+    private static int kindOf(String pkg, String cat, Bundle e) {
+        String p = pkg.toLowerCase();
+        if (Notification.CATEGORY_EMAIL.equals(cat) || p.contains("mail") || p.contains("outlook")) return MAIL;
+        if (Notification.CATEGORY_MESSAGE.equals(cat) || e.containsKey(Notification.EXTRA_MESSAGES)
+                || p.contains("whatsapp") || p.contains("telegram") || p.contains("messag")
+                || p.contains("sms") || p.contains("mms") || p.contains("signal")) return MSG;
+        return OTHER;
+    }
+
+    private void enqueue(Item it) {
+        long now = System.currentTimeMillis();
+        synchronized (buffer) {
+            if (buffer.isEmpty()) firstAt = now;
+            buffer.add(it);
+            handler.removeCallbacks(flushRunnable);
+            long wait = Math.min(QUIET_MS, Math.max(0, firstAt + MAX_MS - now));
+            handler.postDelayed(flushRunnable, wait);
+        }
+    }
+
+    private void flush() {
+        List<Item> items;
+        synchronized (buffer) {
+            items = new ArrayList<>(buffer);
+            buffer.clear();
+        }
+        if (items.isEmpty()) return;
+        if (items.size() == 1) speaker.speak(items.get(0).say);
+        else speaker.speak(summarize(items));
+    }
+
+    /** Resume court sans IA: regroupe par personne / appli. */
+    private String summarize(List<Item> items) {
+        Map<String, List<Item>> groups = new LinkedHashMap<>();
+        for (Item it : items) {
+            String key = it.kind + "|" + it.app + "|" + (it.kind == MSG ? it.title : "");
+            List<Item> l = groups.get(key);
+            if (l == null) { l = new ArrayList<>(); groups.put(key, l); }
+            l.add(it);
+        }
+        List<String> parts = new ArrayList<>();
+        for (List<Item> g : groups.values()) {
+            Item f = g.get(0);
+            int n = g.size();
+            if (f.kind == MSG) {
+                String who = f.title.isEmpty() ? f.app : f.title + " sur " + f.app;
+                if (n == 1) parts.add(who + (f.text.isEmpty() ? "" : ", " + cut(f.text, 70)));
+                else parts.add(n + " messages de " + who);
+            } else if (f.kind == MAIL) {
+                if (n == 1) {
+                    parts.add("un mail de " + (f.title.isEmpty() ? f.app : f.title)
+                            + (f.text.isEmpty() ? "" : " : " + cut(f.text, 60)));
+                } else {
+                    List<String> names = new ArrayList<>();
+                    for (Item x : g) {
+                        String nm = x.title.isEmpty() ? x.app : cut(x.title, 25);
+                        if (!names.contains(nm)) names.add(nm);
+                    }
+                    parts.add(n + " mails, de " + joinNames(names));
+                }
+            } else {
+                String first = f.title.isEmpty() ? f.text : f.title;
+                if (n == 1) parts.add(f.app + (first.isEmpty() ? "" : ", " + cut(first, 50)));
+                else parts.add(n + " notifications " + f.app);
+            }
+        }
+        if (parts.size() > 5) {
+            int rest = parts.size() - 4;
+            parts = new ArrayList<>(parts.subList(0, 4));
+            parts.add("et " + rest + " autres");
+        }
+        StringBuilder sb = new StringBuilder(items.size() + " nouvelles notifications. ");
+        for (int i = 0; i < parts.size(); i++) {
+            if (i > 0) sb.append(". ");
+            sb.append(parts.get(i));
+        }
+        return sb.toString();
+    }
+
+    private static String joinNames(List<String> names) {
+        if (names.size() > 3) names = new ArrayList<>(names.subList(0, 3));
+        if (names.size() == 1) return names.get(0);
+        StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < names.size(); i++) {
+            if (i > 0) sb.append(i == names.size() - 1 ? " et " : ", ");
+            sb.append(names.get(i));
+        }
+        return sb.toString();
+    }
+
+    private static String cut(String s, int max) {
+        if (s.length() <= max) return s;
+        int sp = s.lastIndexOf(' ', max);
+        return s.substring(0, sp > max / 2 ? sp : max);
     }
 
     /** Phrase naturelle: "Marie sur WhatsApp, salut ca va". */

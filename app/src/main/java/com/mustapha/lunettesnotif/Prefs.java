@@ -27,6 +27,7 @@ final class Prefs {
     static boolean onlyScreenOff(Context c) { return sp(c).getBoolean("onlyScreenOff", false); }
     /** Nom de la voix TTS choisie ("" = meilleure voix auto). */
     static String voice(Context c) { return sp(c).getString("voice", ""); }
+    static boolean group(Context c) { return sp(c).getBoolean("group", true); }
     static int maxChars(Context c) { return sp(c).getInt("maxChars", 220); }
 
     static Set<String> excluded(Context c) {
