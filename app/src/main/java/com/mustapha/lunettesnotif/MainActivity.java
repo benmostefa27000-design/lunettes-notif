@@ -187,6 +187,19 @@ public class MainActivity extends Activity {
             }
         }));
 
+        // --- Filtres ---
+        root.addView(label("Filtres (comme MacroDroid)", true));
+        root.addView(label("Une règle par ligne.  « mot » = toutes applis.  « Appli > mot » = seulement cette appli.  « Appli > » = toute l'appli.", false));
+        root.addView(label("Ne jamais lire si ça contient :", false));
+        root.addView(ruleBox("rulesIgnore", Prefs.rulesIgnore(c), "Annulé\nCalendar > rappel"));
+        root.addView(label("Pour une appli, lire seulement si ça contient (ex. Gmail > facture) :", false));
+        root.addView(ruleBox("rulesOnly", Prefs.rulesOnly(c), "Gmail > urgent"));
+        root.addView(button("Historique : bloquer une notif déjà lue", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, HistoryActivity.class));
+            }
+        }));
+
         // --- Heures calmes ---
         root.addView(label("Heures calmes", true));
         root.addView(toggle("Ne rien lire pendant cette plage", Prefs.quiet(c), "quiet"));
@@ -236,6 +249,25 @@ public class MainActivity extends Activity {
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 1);
         }
+    }
+
+    private EditText ruleBox(final String key, String value, String hint) {
+        EditText et = new EditText(this);
+        et.setText(value);
+        et.setHint(hint);
+        et.setMinLines(3);
+        et.setGravity(android.view.Gravity.TOP);
+        et.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_MULTI_LINE
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
+        et.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c2) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b2, int c2) {}
+            @Override public void afterTextChanged(Editable e) {
+                Prefs.sp(MainActivity.this).edit().putString(key, e.toString()).apply();
+            }
+        });
+        return et;
     }
 
     private void chooseVoice() {

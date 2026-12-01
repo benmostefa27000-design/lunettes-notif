@@ -39,6 +39,8 @@ public class NotifService extends NotificationListenerService {
 
     private Speaker speaker;
     private final Map<String, Long> recent = new HashMap<>();
+    private final Map<String, String> seen = new HashMap<>();        // cle de notif -> contenu deja lu
+    private final Map<String, Long> recentTitles = new HashMap<>();  // appli|titre -> derniere lecture
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Item> buffer = new ArrayList<>();
     private long firstAt = 0;
@@ -128,6 +130,34 @@ public class NotifService extends NotificationListenerService {
         }
 
         String app = appLabel(pkg);
+        String ct = clean(title);
+        String cx = clean(text);
+        int kind = kindOf(pkg, n.category, e);
+
+        // 1. Filtres de l'utilisateur
+        if (Rules.blocked(c, app, pkg, ct, cx)) return;
+
+        // 2. Mises a jour d'une meme notif (agenda, minuteurs...): lues une seule fois.
+        //    Seules les conversations (WhatsApp, SMS...) sont relues quand un nouveau message arrive.
+        String sig = ct + "|" + cx;
+        synchronized (seen) {
+            String prev = seen.get(sbn.getKey());
+            if (prev != null && (kind != MSG || prev.equals(sig))) return;
+            if (seen.size() > 300) seen.clear();
+            seen.put(sbn.getKey(), sig);
+        }
+        // 3. Meme appli + meme titre deja lu il y a moins de 30 min (hors conversations)
+        if (kind != MSG) {
+            long now = System.currentTimeMillis();
+            String tk = pkg + "|" + ct;
+            synchronized (recentTitles) {
+                Long last = recentTitles.get(tk);
+                if (last != null && now - last < 30 * 60 * 1000L) return;
+                if (recentTitles.size() > 300) recentTitles.clear();
+                recentTitles.put(tk, now);
+            }
+        }
+
         String say = compose(c, app, clean(title), clean(text));
         if (say.isEmpty()) return;
 
@@ -136,12 +166,19 @@ public class NotifService extends NotificationListenerService {
 
         if (isDuplicate(pkg + "|" + title + "|" + text)) return;
 
-        Item it = new Item(app, clean(title), clean(text), say, kindOf(pkg, n.category, e));
+        Rules.log(c, app, ct, cx);
+        Item it = new Item(app, ct, cx, say, kind);
         if (!Prefs.group(c)) {
             speaker.speak(say);
             return;
         }
         enqueue(it);
+    }
+
+    @Override
+    public void onNotificationRemoved(StatusBarNotification sbn) {
+        if (sbn == null) return;
+        synchronized (seen) { seen.remove(sbn.getKey()); }
     }
 
     private static int kindOf(String pkg, String cat, Bundle e) {

@@ -29,6 +29,8 @@ final class Prefs {
     static String voice(Context c) { return sp(c).getString("voice", ""); }
     static boolean group(Context c) { return sp(c).getBoolean("group", true); }
     static boolean tapStop(Context c) { return sp(c).getBoolean("tapStop", true); }
+    static String rulesIgnore(Context c) { return sp(c).getString("rulesIgnore", ""); }
+    static String rulesOnly(Context c) { return sp(c).getString("rulesOnly", ""); }
     static int maxChars(Context c) { return sp(c).getInt("maxChars", 220); }
 
     static Set<String> excluded(Context c) {
