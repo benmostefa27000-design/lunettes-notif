@@ -31,6 +31,7 @@ import java.util.List;
 public class MainActivity extends Activity {
     private TextView statusAccess;
     private TextView statusGlasses;
+    private TextView statusTap;
     private TextView speedLabel;
     private Button quietStartBtn;
     private Button quietEndBtn;
@@ -90,6 +91,7 @@ public class MainActivity extends Activity {
         root.addView(label("État", true));
         statusAccess = label("", false);
         statusGlasses = label("", false);
+        statusTap = label("", false);
         root.addView(statusAccess);
         root.addView(statusGlasses);
         root.addView(button("1. Autoriser l'accès aux notifications", new View.OnClickListener() {
@@ -108,9 +110,18 @@ public class MainActivity extends Activity {
                 }
             }
         }));
+        root.addView(statusTap);
+        root.addView(button("Tester le tap sur la branche (phrase longue)", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this, true);
+                testSpeaker.speak("Test du tapotement. Tapote maintenant sur la branche de tes lunettes pour arrêter cette phrase. "
+                        + "Je continue de parler pour te laisser le temps. Un, deux, trois, quatre, cinq, six, sept, huit, neuf, dix. "
+                        + "Si tu m'entends encore, le tapotement n'est pas reçu par le téléphone.");
+            }
+        }));
         root.addView(button("Tester dans les lunettes", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this);
+                if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this, true);
                 testSpeaker.speak("Test. Les notifications de ton téléphone seront lues dans tes lunettes.");
             }
         }));
@@ -305,7 +316,7 @@ public class MainActivity extends Activity {
                                         : "❌ Échec\n" + (err.length() == 0 ? "Aucune réponse." : err))
                                 .setPositiveButton("OK", null).show();
                         if (r != null) {
-                            if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this);
+                            if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this, true);
                             testSpeaker.speak("Marie sur WhatsApp, " + r);
                         }
                     }
@@ -334,7 +345,7 @@ public class MainActivity extends Activity {
     }
 
     private void chooseVoice() {
-        if (testSpeaker == null) testSpeaker = new Speaker(this);
+        if (testSpeaker == null) testSpeaker = new Speaker(this, true);
         final List<String[]> choices = testSpeaker.voiceChoices();
         if (choices.isEmpty()) {
             new AlertDialog.Builder(this)
@@ -402,6 +413,10 @@ public class MainActivity extends Activity {
         else if (!bt.isEmpty()) statusGlasses.setText("⚠️ Bluetooth audio connecté, mais le nom ne correspond pas aux mots-clés");
         else statusGlasses.setText("⚠️ Lunettes non détectées (aucun audio Bluetooth connecté)");
 
+        String lk = Prefs.sp(this).getString("lastKey", "");
+        statusTap.setText(lk.isEmpty()
+                ? "👆 Tap lunettes : aucun bouton reçu pour l'instant"
+                : "👆 Dernier bouton reçu : " + lk);
         quietStartBtn.setText("De " + Util.fmtTime(Prefs.quietStart(this)));
         quietEndBtn.setText("À " + Util.fmtTime(Prefs.quietEnd(this)));
     }

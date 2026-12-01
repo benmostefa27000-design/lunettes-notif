@@ -1,6 +1,7 @@
 package com.mustapha.lunettesnotif;
 
 import android.content.Context;
+import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
 import android.media.AudioManager;
@@ -11,6 +12,10 @@ import android.os.Looper;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
+import android.view.KeyEvent;
+
+import java.text.SimpleDateFormat;
+import java.util.Date;
 
 import java.util.ArrayList;
 import java.util.Collections;
@@ -103,7 +108,27 @@ final class Speaker {
     private void createSession() {
         try {
             session = new MediaSession(ctx, "LunettesNotif");
+            try {
+                session.setFlags(MediaSession.FLAG_HANDLES_MEDIA_BUTTONS
+                        | MediaSession.FLAG_HANDLES_TRANSPORT_CONTROLS);
+            } catch (Throwable ignored) {
+            }
             session.setCallback(new MediaSession.Callback() {
+                @Override public boolean onMediaButtonEvent(Intent intent) {
+                    try {
+                        KeyEvent ke = intent.getParcelableExtra(Intent.EXTRA_KEY_EVENT);
+                        if (ke != null) {
+                            String when = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
+                            Prefs.sp(ctx).edit().putString("lastKey", KeyEvent.keyCodeToString(ke.getKeyCode())
+                                    + (ke.getAction() == KeyEvent.ACTION_DOWN ? " (appui)" : " (relâché)")
+                                    + " à " + when).apply();
+                            if (ke.getAction() == KeyEvent.ACTION_DOWN) stopAll();
+                            return true;
+                        }
+                    } catch (Throwable ignored) {
+                    }
+                    return super.onMediaButtonEvent(intent);
+                }
                 @Override public void onPlay() { stopAll(); }
                 @Override public void onPause() { stopAll(); }
                 @Override public void onStop() { stopAll(); }
