@@ -111,6 +111,16 @@ public class MainActivity extends Activity {
             }
         }));
         root.addView(statusTap);
+        root.addView(button("Autoriser « toucher l'écran = arrêter »", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                try {
+                    startActivity(new Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                            Uri.parse("package:" + getPackageName())));
+                } catch (Throwable t) {
+                    startActivity(new Intent(Settings.ACTION_SETTINGS));
+                }
+            }
+        }));
         root.addView(button("Tester l'arrêt (phrase longue)", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this, true);
@@ -137,7 +147,7 @@ public class MainActivity extends Activity {
         root.addView(toggle("Lecture des notifications activée", Prefs.enabled(c), "enabled"));
         root.addView(toggle("Seulement si les lunettes sont connectées", Prefs.onlyGlasses(c), "onlyGlasses"));
         root.addView(toggle("Seulement quand l'écran est éteint", Prefs.onlyScreenOff(c), "onlyScreenOff"));
-        root.addView(toggle("Appui sur volume ou power du téléphone = arrêter la lecture", Prefs.tapStop(c), "tapStop"));
+        root.addView(toggle("Volume, power ou écran touché = arrêter la lecture", Prefs.tapStop(c), "tapStop"));
         root.addView(toggle("Résumer quand plusieurs notifications arrivent d'un coup", Prefs.group(c), "group"));
 
         root.addView(label("Ce qui est lu :", false));
@@ -414,9 +424,10 @@ public class MainActivity extends Activity {
         else statusGlasses.setText("⚠️ Lunettes non détectées (aucun audio Bluetooth connecté)");
 
         String lk = Prefs.sp(this).getString("lastKey", "");
+        String ov = Settings.canDrawOverlays(this) ? "" : "  (toucher l'écran : autorisation manquante)";
         statusTap.setText(lk.isEmpty()
-                ? "👆 Tap lunettes : aucun bouton reçu pour l'instant"
-                : "👆 Dernier bouton reçu : " + lk);
+                ? "👆 Arrêt : aucun appui reçu pour l'instant" + ov
+                : "👆 Dernier appui reçu : " + lk + ov);
         quietStartBtn.setText("De " + Util.fmtTime(Prefs.quietStart(this)));
         quietEndBtn.setText("À " + Util.fmtTime(Prefs.quietEnd(this)));
     }

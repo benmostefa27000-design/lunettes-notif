@@ -10,7 +10,13 @@ import android.media.AudioManager;
 import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Handler;
+import android.graphics.PixelFormat;
 import android.os.Looper;
+import android.provider.Settings;
+import android.view.Gravity;
+import android.view.MotionEvent;
+import android.view.View;
+import android.view.WindowManager;
 import android.os.PowerManager;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
@@ -53,6 +59,8 @@ final class Speaker {
     private volatile Runnable onStopped;
     private BroadcastReceiver hwReceiver;
     private boolean screenOnAtStart = false;
+    private long startAt = 0;
+    private View overlay;
     private final Map<String, Runnable> callbacks = new HashMap<>();
 
     Speaker(Context c) { this(c, false); }
@@ -160,6 +168,8 @@ final class Speaker {
             screenOnAtStart = pm != null && pm.isInteractive();
         } catch (Throwable ignored) {
         }
+        startAt = System.currentTimeMillis();
+        addOverlay();
         hwReceiver = new BroadcastReceiver() {
             @Override public void onReceive(Context c, Intent i) {
                 String a = i.getAction();
@@ -170,6 +180,10 @@ final class Speaker {
                     }
                 } else if (Intent.ACTION_SCREEN_ON.equals(a) && !screenOnAtStart) {
                     what = "Bouton power (écran allumé)";
+                } else if (Intent.ACTION_SCREEN_OFF.equals(a) && screenOnAtStart
+                        && System.currentTimeMillis() - startAt < 8000) {
+                    // ecran qui s'eteint peu apres le debut de la lecture = appui sur power (pas la mise en veille auto)
+                    what = "Bouton power";
                 }
                 if (what != null) {
                     logKey(what);
@@ -180,6 +194,7 @@ final class Speaker {
         IntentFilter f = new IntentFilter();
         f.addAction("android.media.VOLUME_CHANGED_ACTION");
         f.addAction(Intent.ACTION_SCREEN_ON);
+        f.addAction(Intent.ACTION_SCREEN_OFF);
         try {
             ctx.registerReceiver(hwReceiver, f, Context.RECEIVER_EXPORTED);
         } catch (Throwable t) {
@@ -187,7 +202,59 @@ final class Speaker {
         }
     }
 
+    /** Fenetre invisible de 1 pixel qui recoit un evenement "touche ailleurs" a chaque toucher de l'ecran. */
+    private void addOverlay() {
+        try {
+            if (overlay != null || !Settings.canDrawOverlays(ctx)) return;
+            main.post(new Runnable() {
+                @Override public void run() {
+                    try {
+                        if (overlay != null) return;
+                        View v = new View(ctx);
+                        v.setOnTouchListener(new View.OnTouchListener() {
+                            @Override public boolean onTouch(View view, MotionEvent ev) {
+                                int a = ev.getAction();
+                                if (a == MotionEvent.ACTION_OUTSIDE || a == MotionEvent.ACTION_DOWN) {
+                                    logKey("Toucher l'écran");
+                                    stopAll();
+                                }
+                                return false;
+                            }
+                        });
+                        WindowManager.LayoutParams lp = new WindowManager.LayoutParams(1, 1,
+                                WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+                                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                                        | WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
+                                        | WindowManager.LayoutParams.FLAG_WATCH_OUTSIDE_TOUCH,
+                                PixelFormat.TRANSLUCENT);
+                        lp.gravity = Gravity.TOP | Gravity.START;
+                        ((WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE)).addView(v, lp);
+                        overlay = v;
+                    } catch (Throwable ignored) {
+                    }
+                }
+            });
+        } catch (Throwable ignored) {
+        }
+    }
+
+    private void removeOverlay() {
+        main.post(new Runnable() {
+            @Override public void run() {
+                try {
+                    if (overlay != null) {
+                        ((WindowManager) ctx.getSystemService(Context.WINDOW_SERVICE)).removeView(overlay);
+                        overlay = null;
+                    }
+                } catch (Throwable ignored) {
+                    overlay = null;
+                }
+            }
+        });
+    }
+
     private synchronized void unregisterHw() {
+        removeOverlay();
         if (hwReceiver == null) return;
         try {
             ctx.unregisterReceiver(hwReceiver);
