@@ -187,6 +187,21 @@ public class MainActivity extends Activity {
             }
         }));
 
+        // --- Resume IA ---
+        root.addView(label("Résumé par IA (gratuit)", true));
+        root.addView(label("Les messages longs sont résumés en une phrase avant lecture. Le texte de la notification est envoyé à Groq ou Google selon la clé saisie. Sans clé, ou en cas d'échec, lecture normale.", false));
+        root.addView(toggle("Résumer les messages longs avec l'IA", Prefs.ai(c), "ai"));
+        root.addView(label("Clé API Groq (console.groq.com) :", false));
+        root.addView(textBox("groqKey", Prefs.sp(c).getString("groqKey", ""), "gsk_...", true));
+        root.addView(label("Clé API Gemini (aistudio.google.com) :", false));
+        root.addView(textBox("geminiKey", Prefs.sp(c).getString("geminiKey", ""), "AIza...", true));
+        root.addView(label("Modèles (à changer seulement si le test échoue) :", false));
+        root.addView(textBox("groqModel", Prefs.sp(c).getString("groqModel", ""), Prefs.groqModel(c), false));
+        root.addView(textBox("geminiModel", Prefs.sp(c).getString("geminiModel", ""), Prefs.geminiModel(c), false));
+        root.addView(button("Tester l'IA", new View.OnClickListener() {
+            @Override public void onClick(View v) { testAi(); }
+        }));
+
         // --- Filtres ---
         root.addView(label("Filtres (comme MacroDroid)", true));
         root.addView(label("Une règle par ligne.  « mot » = toutes applis.  « Appli > mot » = seulement cette appli.  « Appli > » = toute l'appli.", false));
@@ -249,6 +264,54 @@ public class MainActivity extends Activity {
                 != android.content.pm.PackageManager.PERMISSION_GRANTED) {
             requestPermissions(new String[]{Manifest.permission.BLUETOOTH_CONNECT}, 1);
         }
+    }
+
+    private EditText textBox(final String key, String value, String hint, boolean secret) {
+        EditText et = new EditText(this);
+        et.setText(value);
+        et.setHint(hint);
+        et.setSingleLine(true);
+        et.setInputType(android.text.InputType.TYPE_CLASS_TEXT
+                | android.text.InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+                | (secret ? android.text.InputType.TYPE_TEXT_VARIATION_PASSWORD : 0));
+        et.addTextChangedListener(new TextWatcher() {
+            @Override public void beforeTextChanged(CharSequence s, int a, int b2, int c2) {}
+            @Override public void onTextChanged(CharSequence s, int a, int b2, int c2) {}
+            @Override public void afterTextChanged(Editable e) {
+                Prefs.sp(MainActivity.this).edit().putString(key, e.toString().trim()).apply();
+            }
+        });
+        return et;
+    }
+
+    private void testAi() {
+        if (!Ai.available(this)) {
+            new AlertDialog.Builder(this).setTitle("Test IA")
+                    .setMessage("Colle d'abord une clé API (Groq ou Gemini).")
+                    .setPositiveButton("OK", null).show();
+            return;
+        }
+        new Thread(new Runnable() {
+            @Override public void run() {
+                final StringBuilder err = new StringBuilder();
+                final String r = Ai.summarize(MainActivity.this, "WhatsApp", "Marie",
+                        "Salut Mustapha, je voulais te dire que la réunion de demain est déplacée à 15h "
+                                + "au lieu de 10h, et peux-tu m'envoyer le plan modifié avant ce soir ? Merci !",
+                        err);
+                runOnUiThread(new Runnable() {
+                    @Override public void run() {
+                        new AlertDialog.Builder(MainActivity.this).setTitle("Test IA")
+                                .setMessage(r != null ? "✅ Résumé : " + r
+                                        : "❌ Échec\n" + (err.length() == 0 ? "Aucune réponse." : err))
+                                .setPositiveButton("OK", null).show();
+                        if (r != null) {
+                            if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this);
+                            testSpeaker.speak("Marie sur WhatsApp, " + r);
+                        }
+                    }
+                });
+            }
+        }).start();
     }
 
     private EditText ruleBox(final String key, String value, String hint) {

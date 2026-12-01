@@ -15,6 +15,8 @@ import android.util.Log;
 
 import java.util.ArrayList;
 import java.util.Calendar;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.HashMap;
@@ -41,6 +43,7 @@ public class NotifService extends NotificationListenerService {
     private final Map<String, Long> recent = new HashMap<>();
     private final Map<String, String> seen = new HashMap<>();        // cle de notif -> contenu deja lu
     private final Map<String, Long> recentTitles = new HashMap<>();  // appli|titre -> derniere lecture
+    private final ExecutorService aiPool = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Item> buffer = new ArrayList<>();
     private long firstAt = 0;
@@ -63,6 +66,7 @@ public class NotifService extends NotificationListenerService {
     @Override
     public void onDestroy() {
         handler.removeCallbacks(flushRunnable);
+        aiPool.shutdownNow();
         if (speaker != null) speaker.shutdown();
         super.onDestroy();
     }
@@ -208,8 +212,34 @@ public class NotifService extends NotificationListenerService {
             buffer.clear();
         }
         if (items.isEmpty()) return;
-        if (items.size() == 1) speaker.speak(items.get(0).say);
+        if (items.size() == 1) speakOne(items.get(0));
         else speaker.speak(summarize(items));
+    }
+
+    /** Une seule notif: si le message est long et qu'une cle IA est reglee, on lit un resume. */
+    private void speakOne(final Item it) {
+        final Context c = this;
+        if (!Prefs.ai(c) || !Ai.available(c) || it.text.length() < Prefs.aiMin(c)) {
+            speaker.speak(it.say);
+            return;
+        }
+        try {
+            aiPool.execute(new Runnable() {
+                @Override public void run() {
+                    String r = Ai.summarize(c, it.app, it.title.isEmpty() ? it.app : it.title, it.text, new StringBuilder());
+                    if (r == null) {
+                        speaker.speak(it.say); // pas de resume dispo: lecture normale
+                        return;
+                    }
+                    String who = it.kind == MAIL
+                            ? "Mail de " + (it.title.isEmpty() ? it.app : it.title)
+                            : (it.title.isEmpty() ? it.app : it.title + " sur " + it.app);
+                    speaker.speak(who + ", " + r);
+                }
+            });
+        } catch (Throwable t) {
+            speaker.speak(it.say);
+        }
     }
 
     /** Resume court sans IA: regroupe par personne / appli. */
