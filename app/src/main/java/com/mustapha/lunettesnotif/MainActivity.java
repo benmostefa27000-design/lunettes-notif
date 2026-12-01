@@ -111,12 +111,12 @@ public class MainActivity extends Activity {
             }
         }));
         root.addView(statusTap);
-        root.addView(button("Tester le tap sur la branche (phrase longue)", new View.OnClickListener() {
+        root.addView(button("Tester l'arrêt (phrase longue)", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this, true);
-                testSpeaker.speak("Test du tapotement. Tapote maintenant sur la branche de tes lunettes pour arrêter cette phrase. "
+                testSpeaker.speak("Test. Appuie maintenant sur un bouton de volume du téléphone pour arrêter cette phrase. "
                         + "Je continue de parler pour te laisser le temps. Un, deux, trois, quatre, cinq, six, sept, huit, neuf, dix. "
-                        + "Si tu m'entends encore, le tapotement n'est pas reçu par le téléphone.");
+                        + "Si tu m'entends encore, l'arrêt n'a pas fonctionné.");
             }
         }));
         root.addView(button("Tester dans les lunettes", new View.OnClickListener() {
@@ -137,7 +137,7 @@ public class MainActivity extends Activity {
         root.addView(toggle("Lecture des notifications activée", Prefs.enabled(c), "enabled"));
         root.addView(toggle("Seulement si les lunettes sont connectées", Prefs.onlyGlasses(c), "onlyGlasses"));
         root.addView(toggle("Seulement quand l'écran est éteint", Prefs.onlyScreenOff(c), "onlyScreenOff"));
-        root.addView(toggle("Tapoter la branche des lunettes = arrêter la lecture", Prefs.tapStop(c), "tapStop"));
+        root.addView(toggle("Appui sur volume ou power du téléphone = arrêter la lecture", Prefs.tapStop(c), "tapStop"));
         root.addView(toggle("Résumer quand plusieurs notifications arrivent d'un coup", Prefs.group(c), "group"));
 
         root.addView(label("Ce qui est lu :", false));

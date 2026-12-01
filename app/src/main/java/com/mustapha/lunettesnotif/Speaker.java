@@ -1,6 +1,8 @@
 package com.mustapha.lunettesnotif;
 
+import android.content.BroadcastReceiver;
 import android.content.Context;
+import android.content.IntentFilter;
 import android.content.Intent;
 import android.media.AudioAttributes;
 import android.media.AudioFocusRequest;
@@ -9,6 +11,7 @@ import android.media.session.MediaSession;
 import android.media.session.PlaybackState;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.PowerManager;
 import android.speech.tts.TextToSpeech;
 import android.speech.tts.UtteranceProgressListener;
 import android.speech.tts.Voice;
@@ -48,6 +51,8 @@ final class Speaker {
     private final boolean tapStop;
     private MediaSession session;
     private volatile Runnable onStopped;
+    private BroadcastReceiver hwReceiver;
+    private boolean screenOnAtStart = false;
     private final Map<String, Runnable> callbacks = new HashMap<>();
 
     Speaker(Context c) { this(c, false); }
@@ -139,7 +144,60 @@ final class Speaker {
         }
     }
 
+    private void logKey(String what) {
+        try {
+            String when = new SimpleDateFormat("HH:mm:ss", Locale.getDefault()).format(new Date());
+            Prefs.sp(ctx).edit().putString("lastKey", what + " à " + when).apply();
+        } catch (Throwable ignored) {
+        }
+    }
+
+    /** Pendant la lecture: volume (telephone ou lunettes) ou bouton power = on coupe. */
+    private synchronized void registerHw() {
+        if (hwReceiver != null || !tapStop || !Prefs.tapStop(ctx)) return;
+        try {
+            PowerManager pm = (PowerManager) ctx.getSystemService(Context.POWER_SERVICE);
+            screenOnAtStart = pm != null && pm.isInteractive();
+        } catch (Throwable ignored) {
+        }
+        hwReceiver = new BroadcastReceiver() {
+            @Override public void onReceive(Context c, Intent i) {
+                String a = i.getAction();
+                String what = null;
+                if ("android.media.VOLUME_CHANGED_ACTION".equals(a)) {
+                    if (i.getIntExtra("android.media.EXTRA_VOLUME_STREAM_TYPE", -1) == AudioManager.STREAM_MUSIC) {
+                        what = "Volume";
+                    }
+                } else if (Intent.ACTION_SCREEN_ON.equals(a) && !screenOnAtStart) {
+                    what = "Bouton power (écran allumé)";
+                }
+                if (what != null) {
+                    logKey(what);
+                    stopAll();
+                }
+            }
+        };
+        IntentFilter f = new IntentFilter();
+        f.addAction("android.media.VOLUME_CHANGED_ACTION");
+        f.addAction(Intent.ACTION_SCREEN_ON);
+        try {
+            ctx.registerReceiver(hwReceiver, f, Context.RECEIVER_EXPORTED);
+        } catch (Throwable t) {
+            hwReceiver = null;
+        }
+    }
+
+    private synchronized void unregisterHw() {
+        if (hwReceiver == null) return;
+        try {
+            ctx.unregisterReceiver(hwReceiver);
+        } catch (Throwable ignored) {
+        }
+        hwReceiver = null;
+    }
+
     private void activateSession() {
+        registerHw();
         try {
             if (session == null || !Prefs.tapStop(ctx)) return;
             session.setPlaybackState(new PlaybackState.Builder()
@@ -154,6 +212,7 @@ final class Speaker {
     }
 
     private void deactivateSession() {
+        unregisterHw();
         try {
             if (session == null) return;
             session.setPlaybackState(new PlaybackState.Builder()
@@ -322,6 +381,7 @@ final class Speaker {
 
     synchronized void shutdown() {
         ready = false;
+        unregisterHw();
         if (tts != null) {
             tts.stop();
             tts.shutdown();
