@@ -75,6 +75,10 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (Prefs.agendaRemind(this) && checkSelfPermission(android.Manifest.permission.READ_CALENDAR)
+                != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{android.Manifest.permission.READ_CALENDAR}, 12);
+        }
         setTitle("Lunettes Notif");
 
         ScrollView sv = new ScrollView(this);
@@ -217,6 +221,7 @@ public class MainActivity extends Activity {
         root.addView(label("Résumé par IA (gratuit)", true));
         root.addView(label("Les messages longs sont résumés en une phrase avant lecture. Le texte de la notification est envoyé à Groq ou Google selon la clé saisie. Sans clé, ou en cas d'échec, lecture normale.", false));
         root.addView(toggle("Résumer les messages longs avec l'IA", Prefs.ai(c), "ai"));
+        root.addView(toggle("Rappel auto des rendez-vous (10 min avant)", Prefs.agendaRemind(c), "agendaRemind"));
         root.addView(toggle("Priorité intelligente (urgent lu tout de suite, pubs ignorées)", Prefs.priority(c), "priority"));
         root.addView(label("Clé API Groq (console.groq.com) :", false));
         root.addView(textBox("groqKey", Prefs.sp(c).getString("groqKey", ""), "gsk_...", true));

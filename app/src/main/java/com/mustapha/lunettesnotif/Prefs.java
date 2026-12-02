@@ -31,6 +31,7 @@ final class Prefs {
     static boolean tapStop(Context c) { return sp(c).getBoolean("tapStop", true); }
     static String rulesIgnore(Context c) { return sp(c).getString("rulesIgnore", ""); }
     static String rulesOnly(Context c) { return sp(c).getString("rulesOnly", ""); }
+    static boolean agendaRemind(Context c) { return sp(c).getBoolean("agendaRemind", true); }
     static boolean priority(Context c) { return sp(c).getBoolean("priority", true); }
     static boolean ai(Context c) { return sp(c).getBoolean("ai", true); }
     static int aiMin(Context c) { return sp(c).getInt("aiMin", 0); }

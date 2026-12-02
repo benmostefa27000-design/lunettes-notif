@@ -63,8 +63,67 @@ public class NotifService extends NotificationListenerService {
         });
     }
 
+    private static final long LEAD_MS = 10 * 60000L;
+    private final java.util.Set<String> reminded = new java.util.HashSet<>();
+    private final Runnable agendaTick = new Runnable() {
+        @Override public void run() {
+            try { agendaCheck(); } catch (Throwable t) { Log.e(TAG, "agenda", t); }
+            handler.postDelayed(this, 60000);
+        }
+    };
+
+    @Override
+    public void onListenerConnected() {
+        super.onListenerConnected();
+        handler.removeCallbacks(agendaTick);
+        handler.postDelayed(agendaTick, 15000);
+    }
+
+    /** Rappel automatique: un rendez-vous commence dans ~10 minutes. */
+    private void agendaCheck() {
+        Context c = this;
+        if (!Prefs.enabled(c) || !Prefs.agendaRemind(c) || inQuietHours(c)) return;
+        if (checkSelfPermission(android.Manifest.permission.READ_CALENDAR) != PackageManager.PERMISSION_GRANTED) return;
+        long now = System.currentTimeMillis();
+        android.net.Uri.Builder bu = android.provider.CalendarContract.Instances.CONTENT_URI.buildUpon();
+        android.content.ContentUris.appendId(bu, now);
+        android.content.ContentUris.appendId(bu, now + LEAD_MS);
+        android.database.Cursor cur = getContentResolver().query(bu.build(),
+                new String[]{android.provider.CalendarContract.Instances.TITLE,
+                        android.provider.CalendarContract.Instances.BEGIN,
+                        android.provider.CalendarContract.Instances.ALL_DAY,
+                        android.provider.CalendarContract.Instances.STATUS},
+                null, null, android.provider.CalendarContract.Instances.BEGIN + " ASC");
+        if (cur == null) return;
+        String say = null;
+        try {
+            while (cur.moveToNext()) {
+                String t = cur.getString(0);
+                long begin = cur.getLong(1);
+                if (cur.getInt(2) == 1 || cur.getInt(3) == android.provider.CalendarContract.Events.STATUS_CANCELED) continue;
+                if (begin <= now) continue;
+                String key = begin + "|" + t;
+                if (reminded.contains(key)) continue;
+                if (reminded.size() > 100) reminded.clear();
+                reminded.add(key);
+                long min = Math.max(1, (begin - now + 30000) / 60000);
+                say = "Rappel : " + (t == null || t.trim().isEmpty() ? "un rendez-vous" : t.trim())
+                        + " dans " + min + " minutes.";
+                break;
+            }
+        } finally { cur.close(); }
+        if (say == null) return;
+        if (Prefs.onlyGlasses(c) && Util.glassesName(c) == null) return;
+        AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
+        int mode = am.getMode();
+        if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
+                || mode == AudioManager.MODE_RINGTONE) return;
+        speaker.speak(say);
+    }
+
     @Override
     public void onDestroy() {
+        handler.removeCallbacks(agendaTick);
         handler.removeCallbacks(flushRunnable);
         aiPool.shutdownNow();
         if (speaker != null) speaker.shutdown();
