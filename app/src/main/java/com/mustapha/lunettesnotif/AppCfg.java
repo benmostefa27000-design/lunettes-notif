@@ -14,6 +14,7 @@ final class AppCfg {
     AppCfg() {}
 
     String phrase = "", sound = "";
+    boolean real = false;
 
     static JSONObject all(Context c) {
         try { return new JSONObject(Prefs.sp(c).getString("appcfg", "{}")); }
@@ -23,17 +24,17 @@ final class AppCfg {
     static AppCfg get(Context c, String pkg) {
         AppCfg r = new AppCfg();
         JSONObject o = all(c).optJSONObject(pkg);
-        if (o != null) { r.phrase = o.optString("p", ""); r.sound = o.optString("s", ""); }
+        if (o != null) { r.phrase = o.optString("p", ""); r.sound = o.optString("s", ""); r.real = o.optBoolean("r", false); }
         return r;
     }
 
-    boolean empty() { return phrase.trim().isEmpty() && sound.isEmpty(); }
+    boolean empty() { return phrase.trim().isEmpty() && sound.isEmpty() && !real; }
 
     static void save(Context c, String pkg, AppCfg v) {
         try {
             JSONObject a = all(c);
             if (v.empty()) a.remove(pkg);
-            else a.put(pkg, new JSONObject().put("p", v.phrase.trim()).put("s", v.sound));
+            else a.put(pkg, new JSONObject().put("p", v.phrase.trim()).put("s", v.sound).put("r", v.real));
             Prefs.sp(c).edit().putString("appcfg", a.toString()).apply();
         } catch (Throwable ignored) { }
     }

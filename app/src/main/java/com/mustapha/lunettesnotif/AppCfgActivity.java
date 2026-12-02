@@ -75,6 +75,10 @@ public class AppCfgActivity extends Activity {
         phrase.setHint("Phrase perso");
         phrase.setText(editCfg.phrase);
         box.addView(phrase);
+        final android.widget.CheckBox real = new android.widget.CheckBox(this);
+        real.setText("Lire aussi la vraie notification (après la phrase / le son)");
+        real.setChecked(editCfg.real);
+        box.addView(real);
         soundLabel = new TextView(this);
         box.addView(soundLabel);
         showSound();
@@ -83,6 +87,7 @@ public class AppCfgActivity extends Activity {
         pick.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 editCfg.phrase = phrase.getText().toString();
+                editCfg.real = real.isChecked();
                 Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
                 i.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_NOTIFICATION);
                 i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
@@ -109,6 +114,7 @@ public class AppCfgActivity extends Activity {
                 .setPositiveButton("Enregistrer", new DialogInterface.OnClickListener() {
                     @Override public void onClick(DialogInterface d, int w) {
                         editCfg.phrase = phrase.getText().toString();
+                        editCfg.real = real.isChecked();
                         AppCfg.save(AppCfgActivity.this, editPkg, editCfg);
                         refresh();
                     }
