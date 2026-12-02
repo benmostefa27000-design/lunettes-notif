@@ -11,7 +11,7 @@ import org.json.JSONObject;
 
 /** Reglages perso par appli: une phrase ({appli} {titre} {texte}) et/ou un son. */
 final class AppCfg {
-    private AppCfg() {}
+    AppCfg() {}
 
     String phrase = "", sound = "";
 
