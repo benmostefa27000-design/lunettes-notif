@@ -13,6 +13,9 @@ import java.io.OutputStream;
 import java.net.HttpURLConnection;
 import java.net.URL;
 import java.nio.charset.StandardCharsets;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
 
 /** Resume d'un message par une API gratuite: Groq d'abord, Gemini en secours. */
 final class Ai {
@@ -61,7 +64,7 @@ final class Ai {
         else {
             try {
                 groq(gk, Prefs.groqModel(c), p);
-                sb.append("Groq : ✅ OK\n");
+                sb.append("Groq : ✅ OK (modèle ").append(lastGroqModel).append(")\n");
             } catch (Exception e) {
                 sb.append("Groq : ❌ ").append(e.getMessage()).append("\n");
             }
@@ -79,7 +82,7 @@ final class Ai {
         return sb.toString();
     }
 
-    private static String groq(String key, String model, String prompt) throws Exception {
+    private static String groqOnce(String key, String model, String prompt) throws Exception {
         JSONObject body = new JSONObject();
         body.put("model", model);
         JSONArray msgs = new JSONArray();
@@ -91,6 +94,56 @@ final class Ai {
                 "Authorization", "Bearer " + key, body.toString());
         return new JSONObject(res).getJSONArray("choices").getJSONObject(0)
                 .getJSONObject("message").getString("content");
+    }
+
+    static volatile String lastGroqModel = "";
+
+    /** Essaie le modele reglé; si Groq dit qu'il n'existe pas, choisit un modele dispo dans la liste de Groq. */
+    private static String groq(String key, String model, String prompt) throws Exception {
+        try {
+            String r = groqOnce(key, model, prompt);
+            lastGroqModel = model;
+            return r;
+        } catch (IOException e) {
+            String m = e.getMessage() == null ? "" : e.getMessage();
+            if (!m.contains("HTTP 404") && !m.contains("model_not_found") && !m.contains("HTTP 400")) throw e;
+            String alt = pickGroqModel(key, model);
+            if (alt == null) throw e;
+            String r = groqOnce(key, alt, prompt);
+            lastGroqModel = alt;
+            return r;
+        }
+    }
+
+    private static String pickGroqModel(String key, String not) throws Exception {
+        HttpURLConnection con = (HttpURLConnection) new URL("https://api.groq.com/openai/v1/models").openConnection();
+        String res;
+        try {
+            con.setConnectTimeout(5000);
+            con.setReadTimeout(8000);
+            con.setRequestProperty("Authorization", "Bearer " + key);
+            if (con.getResponseCode() >= 400) return null;
+            res = read(con.getInputStream());
+        } finally {
+            con.disconnect();
+        }
+        JSONArray data = new JSONObject(res).getJSONArray("data");
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < data.length(); i++) {
+            JSONObject o = data.getJSONObject(i);
+            String id = o.optString("id", "");
+            String low = id.toLowerCase(Locale.ROOT);
+            if (id.isEmpty() || id.equals(not) || !o.optBoolean("active", true)) continue;
+            if (low.contains("whisper") || low.contains("tts") || low.contains("guard")
+                    || low.contains("orpheus") || low.contains("playai") || low.contains("embed")
+                    || low.contains("compound") || low.contains("safeguard")) continue;
+            ids.add(id);
+        }
+        String[] prefer = {"instant", "20b", "8b", "scout", "gemma", "mini", "qwen", "70b", "120b"};
+        for (String k : prefer) {
+            for (String id : ids) if (id.toLowerCase(Locale.ROOT).contains(k)) return id;
+        }
+        return ids.isEmpty() ? null : ids.get(0);
     }
 
     private static String gemini(String key, String model, String prompt) throws Exception {
