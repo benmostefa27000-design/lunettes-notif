@@ -25,13 +25,29 @@ final class Ai {
         return !Prefs.groqKey(c).isEmpty() || !Prefs.geminiKey(c).isEmpty();
     }
 
-    /** Retourne le resume, ou null (les raisons de l'echec sont ajoutees a err). */
+    /** Resume d'une notification, ou null (les raisons de l'echec sont ajoutees a err). */
     static String summarize(Context c, String app, String sender, String text, StringBuilder err) {
         if (text.length() > 1500) text = text.substring(0, 1500);
-        String prompt = "Résume en une seule phrase très courte en français (20 mots maximum), "
-                + "à lire à voix haute, le message suivant. Va droit à l'essentiel, sans guillemets, "
-                + "sans introduction. Si c'est une question ou une demande, dis-le.\n\n"
+        String prompt = "Je porte des lunettes connectées et tu me lis une notification à voix haute. "
+                + "Reformule-la de façon naturelle et humaine, en une seule phrase courte en français "
+                + "(20 mots maximum), comme un ami qui me la rapporte. Va droit à l'essentiel. "
+                + "Pas de guillemets, pas d'introduction. Si c'est déjà court, garde-le presque tel quel. "
+                + "Si c'est une question ou une demande, dis-le.\n\n"
                 + "Appli : " + app + "\nExpéditeur : " + sender + "\nMessage : " + text;
+        return run(c, prompt, err);
+    }
+
+    /** Un seul resume oral pour plusieurs notifications arrivees d'un coup. */
+    static String summarizeMany(Context c, int n, String lines, StringBuilder err) {
+        if (lines.length() > 3000) lines = lines.substring(0, 3000);
+        String prompt = "Je porte des lunettes connectées. Voici " + n + " notifications reçues à l'instant. "
+                + "Fais-en un seul résumé oral, naturel et humain, en français, 35 mots maximum, "
+                + "qui regroupe par personne ou par sujet et met l'important en premier. "
+                + "Pas de liste, pas de guillemets, pas d'introduction.\n\n" + lines;
+        return run(c, prompt, err);
+    }
+
+    private static String run(Context c, String prompt, StringBuilder err) {
         String out = null;
         String gk = Prefs.groqKey(c);
         if (!gk.isEmpty()) {
@@ -51,7 +67,7 @@ final class Ai {
         }
         if (out == null) return null;
         out = out.replaceAll("[\"«»\\n\\r]+", " ").replaceAll("\\s+", " ").trim();
-        if (out.length() > 220) out = out.substring(0, 220);
+        if (out.length() > 260) out = out.substring(0, 260);
         return out.isEmpty() ? null : out;
     }
 
@@ -88,7 +104,7 @@ final class Ai {
         JSONArray msgs = new JSONArray();
         msgs.put(new JSONObject().put("role", "user").put("content", prompt));
         body.put("messages", msgs);
-        body.put("max_tokens", 90);
+        body.put("max_tokens", 120);
         body.put("temperature", 0.2);
         String res = post("https://api.groq.com/openai/v1/chat/completions",
                 "Authorization", "Bearer " + key, body.toString());
@@ -150,7 +166,7 @@ final class Ai {
         JSONObject body = new JSONObject();
         JSONArray parts = new JSONArray().put(new JSONObject().put("text", prompt));
         body.put("contents", new JSONArray().put(new JSONObject().put("parts", parts)));
-        body.put("generationConfig", new JSONObject().put("maxOutputTokens", 120).put("temperature", 0.2));
+        body.put("generationConfig", new JSONObject().put("maxOutputTokens", 160).put("temperature", 0.2));
         String res = post("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
                 "x-goog-api-key", key, body.toString());
         return new JSONObject(res).getJSONArray("candidates").getJSONObject(0)

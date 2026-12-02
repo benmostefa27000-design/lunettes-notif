@@ -213,20 +213,49 @@ public class NotifService extends NotificationListenerService {
         }
         if (items.isEmpty()) return;
         if (items.size() == 1) speakOne(items.get(0));
-        else speaker.speak(summarize(items));
+        else speakMany(items);
+    }
+
+    /** Plusieurs notifs d'un coup: un resume IA si possible, sinon le regroupement simple. */
+    private void speakMany(final List<Item> items) {
+        final Context c = this;
+        if (!Prefs.ai(c) || !Ai.available(c)) {
+            speaker.speak(summarize(items));
+            return;
+        }
+        final StringBuilder sb = new StringBuilder();
+        for (int i = 0; i < items.size() && i < 15; i++) {
+            Item it = items.get(i);
+            String body = it.text.isEmpty() ? it.title : it.text;
+            if (body.length() > 200) body = body.substring(0, 200);
+            sb.append("- ").append(it.app);
+            if (!it.title.isEmpty() && !it.text.isEmpty()) sb.append(" / ").append(it.title);
+            sb.append(" : ").append(body).append("\n");
+        }
+        try {
+            aiPool.execute(new Runnable() {
+                @Override public void run() {
+                    String r = Ai.summarizeMany(c, items.size(), sb.toString(), new StringBuilder());
+                    speaker.speak(r != null ? r : summarize(items));
+                }
+            });
+        } catch (Throwable t) {
+            speaker.speak(summarize(items));
+        }
     }
 
     /** Une seule notif: si le message est long et qu'une cle IA est reglee, on lit un resume. */
     private void speakOne(final Item it) {
         final Context c = this;
-        if (!Prefs.ai(c) || !Ai.available(c) || it.text.length() < Prefs.aiMin(c)) {
+        if (!Prefs.ai(c) || !Ai.available(c) || (it.text.length() < Prefs.aiMin(c) && !it.text.isEmpty())) {
             speaker.speak(it.say);
             return;
         }
         try {
             aiPool.execute(new Runnable() {
                 @Override public void run() {
-                    String r = Ai.summarize(c, it.app, it.title.isEmpty() ? it.app : it.title, it.text, new StringBuilder());
+                    String r = Ai.summarize(c, it.app, it.title.isEmpty() ? it.app : it.title,
+                            it.text.isEmpty() ? it.title : it.text, new StringBuilder());
                     if (r == null) {
                         speaker.speak(it.say); // pas de resume dispo: lecture normale
                         return;

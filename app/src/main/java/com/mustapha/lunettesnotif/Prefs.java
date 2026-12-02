@@ -32,7 +32,7 @@ final class Prefs {
     static String rulesIgnore(Context c) { return sp(c).getString("rulesIgnore", ""); }
     static String rulesOnly(Context c) { return sp(c).getString("rulesOnly", ""); }
     static boolean ai(Context c) { return sp(c).getBoolean("ai", true); }
-    static int aiMin(Context c) { return sp(c).getInt("aiMin", 80); }
+    static int aiMin(Context c) { return sp(c).getInt("aiMin", 0); }
     static String groqKey(Context c) { return sp(c).getString("groqKey", "").trim(); }
     static String geminiKey(Context c) { return sp(c).getString("geminiKey", "").trim(); }
     static String groqModel(Context c) {
