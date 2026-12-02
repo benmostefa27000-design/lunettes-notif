@@ -231,6 +231,16 @@ public class NotifService extends NotificationListenerService {
 
         Rules.log(c, app, ct, cx);
         Item it = new Item(app, ct, cx, say, kind);
+        final AppCfg cfg = AppCfg.get(c, pkg);
+        if (!cfg.empty()) {
+            final String phrase = cfg.expand(app, ct, cx);
+            AppCfg.play(c, cfg.sound, new Runnable() {
+                @Override public void run() {
+                    if (!phrase.isEmpty()) speaker.speak(phrase);
+                }
+            });
+            return;
+        }
         if (!Prefs.group(c)) {
             speaker.speak(say);
             return;

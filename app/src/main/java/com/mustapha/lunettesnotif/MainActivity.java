@@ -148,6 +148,11 @@ public class MainActivity extends Activity {
 
         // --- Lecture ---
         root.addView(label("Lecture", true));
+        root.addView(button("Phrase / son perso par appli", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, AppCfgActivity.class));
+            }
+        }));
         root.addView(button("Dire l'heure et l'agenda", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 startActivity(new Intent(MainActivity.this, AgendaActivity.class));
