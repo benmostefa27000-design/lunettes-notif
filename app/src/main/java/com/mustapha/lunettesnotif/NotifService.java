@@ -236,7 +236,7 @@ public class NotifService extends NotificationListenerService {
             String ph = cfg.expand(app, ct, cx);
             if (cfg.real) ph = (ph.isEmpty() ? "" : ph + ". ") + say;
             final String phrase = ph;
-            AppCfg.play(c, cfg.sound, new Runnable() {
+            AppCfg.play(c, cfg.sound, speaker, new Runnable() {
                 @Override public void run() {
                     if (!phrase.isEmpty()) speaker.speak(phrase);
                 }

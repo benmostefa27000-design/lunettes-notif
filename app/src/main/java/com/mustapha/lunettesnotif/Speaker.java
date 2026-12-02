@@ -118,6 +118,19 @@ final class Speaker {
 
     void setOnStopped(Runnable r) { onStopped = r; }
 
+    private volatile Runnable extraStop;
+
+    /** Pendant un son joue hors synthese vocale: volume / power / ecran touche l'arretent aussi. */
+    void hold(Runnable stopper) {
+        extraStop = stopper;
+        main.post(new Runnable() { @Override public void run() { activateSession(); } });
+    }
+
+    void release() {
+        extraStop = null;
+        main.post(new Runnable() { @Override public void run() { deactivateSession(); } });
+    }
+
     private void createSession() {
         try {
             session = new MediaSession(ctx, "LunettesNotif");
@@ -292,6 +305,9 @@ final class Speaker {
     /** Coupe tout: lecture en cours, file d'attente, resumes en attente. */
     void stopAll() {
         Runnable r;
+        Runnable x = extraStop;
+        extraStop = null;
+        if (x != null) { try { x.run(); } catch (Throwable ignored) {} }
         synchronized (this) {
             waiting.clear();
             pending = 0;

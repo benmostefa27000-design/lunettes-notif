@@ -101,7 +101,7 @@ public class AppCfgActivity extends Activity {
         Button test = new Button(this);
         test.setText("Tester le son");
         test.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { AppCfg.play(AppCfgActivity.this, editCfg.sound, null); }
+            @Override public void onClick(View v) { AppCfg.play(AppCfgActivity.this, editCfg.sound, null, null); }
         });
         box.addView(test);
         Button rm = new Button(this);

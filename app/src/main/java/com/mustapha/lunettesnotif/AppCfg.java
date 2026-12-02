@@ -44,19 +44,31 @@ final class AppCfg {
     }
 
     /** Joue le son (sortie media = lunettes Bluetooth), puis lance after. */
-    static void play(Context c, String uri, final Runnable after) {
+    static void play(Context c, String uri, final Speaker sp, final Runnable after) {
         final Handler h = new Handler(Looper.getMainLooper());
         final boolean[] done = {false};
+        final boolean[] cancelled = {false};
+        final MediaPlayer[] holder = {null};
         final Runnable once = new Runnable() {
             @Override public void run() {
                 if (done[0]) return;
                 done[0] = true;
-                if (after != null) after.run();
+                if (sp != null) sp.release();
+                if (!cancelled[0] && after != null) after.run();
             }
         };
         if (uri == null || uri.isEmpty()) { once.run(); return; }
         try {
             final MediaPlayer mp = new MediaPlayer();
+            holder[0] = mp;
+            if (sp != null) sp.hold(new Runnable() {
+                @Override public void run() {
+                    cancelled[0] = true;
+                    try { mp.stop(); } catch (Throwable ignored) {}
+                    try { mp.release(); } catch (Throwable ignored) {}
+                    once.run();
+                }
+            });
             mp.setAudioAttributes(new AudioAttributes.Builder()
                     .setUsage(AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
