@@ -48,6 +48,7 @@ final class AppCfg {
         final Handler h = new Handler(Looper.getMainLooper());
         final boolean[] done = {false};
         final boolean[] cancelled = {false};
+        final boolean[] started = {false};
         final MediaPlayer[] holder = {null};
         final Runnable once = new Runnable() {
             @Override public void run() {
@@ -80,10 +81,12 @@ final class AppCfg {
                 @Override public boolean onError(MediaPlayer m, int w, int e) { m.release(); once.run(); return true; }
             });
             mp.setOnPreparedListener(new MediaPlayer.OnPreparedListener() {
-                @Override public void onPrepared(MediaPlayer m) { m.start(); }
+                @Override public void onPrepared(MediaPlayer m) { started[0] = true; m.start(); }
             });
             mp.prepareAsync();
-            h.postDelayed(once, 6000); // securite
+            h.postDelayed(new Runnable() {
+                @Override public void run() { if (!started[0]) once.run(); } // securite si le son ne demarre pas
+            }, 6000);
         } catch (Throwable t) {
             once.run();
         }
