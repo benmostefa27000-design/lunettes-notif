@@ -52,6 +52,33 @@ final class Ai {
         return out.isEmpty() ? null : out;
     }
 
+    /** Teste chaque cle separement et dit laquelle marche. */
+    static String check(Context c) {
+        String p = "Réponds uniquement : ok";
+        StringBuilder sb = new StringBuilder();
+        String gk = Prefs.groqKey(c);
+        if (gk.isEmpty()) sb.append("Groq : pas de clé\n");
+        else {
+            try {
+                groq(gk, Prefs.groqModel(c), p);
+                sb.append("Groq : ✅ OK\n");
+            } catch (Exception e) {
+                sb.append("Groq : ❌ ").append(e.getMessage()).append("\n");
+            }
+        }
+        String mk = Prefs.geminiKey(c);
+        if (mk.isEmpty()) sb.append("Gemini : pas de clé\n");
+        else {
+            try {
+                gemini(mk, Prefs.geminiModel(c), p);
+                sb.append("Gemini : ✅ OK\n");
+            } catch (Exception e) {
+                sb.append("Gemini : ❌ ").append(e.getMessage()).append("\n");
+            }
+        }
+        return sb.toString();
+    }
+
     private static String groq(String key, String model, String prompt) throws Exception {
         JSONObject body = new JSONObject();
         body.put("model", model);

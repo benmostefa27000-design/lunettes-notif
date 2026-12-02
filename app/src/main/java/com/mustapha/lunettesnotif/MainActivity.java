@@ -314,6 +314,7 @@ public class MainActivity extends Activity {
         }
         new Thread(new Runnable() {
             @Override public void run() {
+                final String chk = Ai.check(MainActivity.this);
                 final StringBuilder err = new StringBuilder();
                 final String r = Ai.summarize(MainActivity.this, "WhatsApp", "Marie",
                         "Salut Mustapha, je voulais te dire que la réunion de demain est déplacée à 15h "
@@ -322,8 +323,7 @@ public class MainActivity extends Activity {
                 runOnUiThread(new Runnable() {
                     @Override public void run() {
                         new AlertDialog.Builder(MainActivity.this).setTitle("Test IA")
-                                .setMessage(r != null ? "✅ Résumé : " + r
-                                        : "❌ Échec\n" + (err.length() == 0 ? "Aucune réponse." : err))
+                                .setMessage(chk + "\n" + (r != null ? "Résumé : " + r : "Aucun résumé obtenu."))
                                 .setPositiveButton("OK", null).show();
                         if (r != null) {
                             if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this, true);
