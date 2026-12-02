@@ -144,6 +144,11 @@ public class MainActivity extends Activity {
 
         // --- Lecture ---
         root.addView(label("Lecture", true));
+        root.addView(button("Dire l'heure et l'agenda", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                startActivity(new Intent(MainActivity.this, AgendaActivity.class));
+            }
+        }));
         root.addView(toggle("Lecture des notifications activée", Prefs.enabled(c), "enabled"));
         root.addView(toggle("Seulement si les lunettes sont connectées", Prefs.onlyGlasses(c), "onlyGlasses"));
         root.addView(toggle("Seulement quand l'écran est éteint", Prefs.onlyScreenOff(c), "onlyScreenOff"));
@@ -212,6 +217,7 @@ public class MainActivity extends Activity {
         root.addView(label("Résumé par IA (gratuit)", true));
         root.addView(label("Les messages longs sont résumés en une phrase avant lecture. Le texte de la notification est envoyé à Groq ou Google selon la clé saisie. Sans clé, ou en cas d'échec, lecture normale.", false));
         root.addView(toggle("Résumer les messages longs avec l'IA", Prefs.ai(c), "ai"));
+        root.addView(toggle("Priorité intelligente (urgent lu tout de suite, pubs ignorées)", Prefs.priority(c), "priority"));
         root.addView(label("Clé API Groq (console.groq.com) :", false));
         root.addView(textBox("groqKey", Prefs.sp(c).getString("groqKey", ""), "gsk_...", true));
         root.addView(label("Clé API Gemini (aistudio.google.com) :", false));

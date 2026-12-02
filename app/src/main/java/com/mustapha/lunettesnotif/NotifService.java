@@ -176,7 +176,37 @@ public class NotifService extends NotificationListenerService {
             speaker.speak(say);
             return;
         }
+        if (Prefs.priority(c) && Prefs.ai(c) && Ai.available(c)) {
+            prioritize(it);
+            return;
+        }
         enqueue(it);
+    }
+
+
+    /** Priorite intelligente: l'IA trie. Urgent = lu tout de suite, pub = ignore, le reste = regroupe. */
+    private void prioritize(final Item it) {
+        try {
+            aiPool.execute(new Runnable() {
+                @Override public void run() {
+                    String cls = null;
+                    try { cls = Ai.classify(NotifService.this, it.app, it.title, it.text); } catch (Throwable t) { }
+                    final String k = cls == null ? "NORMAL" : cls;
+                    handler.post(new Runnable() {
+                        @Override public void run() {
+                            if (k.equals("PUB")) return;
+                            if (k.equals("URGENT")) {
+                                speakOne(it, true);
+                                return;
+                            }
+                            enqueue(it);
+                        }
+                    });
+                }
+            });
+        } catch (Throwable t) {
+            enqueue(it);
+        }
     }
 
     @Override
@@ -245,10 +275,13 @@ public class NotifService extends NotificationListenerService {
     }
 
     /** Une seule notif: si le message est long et qu'une cle IA est reglee, on lit un resume. */
-    private void speakOne(final Item it) {
+    private void speakOne(final Item it) { speakOne(it, false); }
+
+    private void speakOne(final Item it, final boolean urgent) {
         final Context c = this;
+        final String pre = urgent ? "Urgent. " : "";
         if (!Prefs.ai(c) || !Ai.available(c) || (it.text.length() < Prefs.aiMin(c) && !it.text.isEmpty())) {
-            speaker.speak(it.say);
+            speaker.speak(pre + it.say);
             return;
         }
         try {
@@ -257,17 +290,17 @@ public class NotifService extends NotificationListenerService {
                     String r = Ai.summarize(c, it.app, it.title.isEmpty() ? it.app : it.title,
                             it.text.isEmpty() ? it.title : it.text, new StringBuilder());
                     if (r == null) {
-                        speaker.speak(it.say); // pas de resume dispo: lecture normale
+                        speaker.speak(pre + it.say); // pas de resume dispo: lecture normale
                         return;
                     }
                     String who = it.kind == MAIL
                             ? "Mail de " + (it.title.isEmpty() ? it.app : it.title)
                             : (it.title.isEmpty() ? it.app : it.title + " sur " + it.app);
-                    speaker.speak(who + ", " + r);
+                    speaker.speak(pre + who + ", " + r);
                 }
             });
         } catch (Throwable t) {
-            speaker.speak(it.say);
+            speaker.speak(pre + it.say);
         }
     }
 

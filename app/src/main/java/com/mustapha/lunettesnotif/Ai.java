@@ -47,6 +47,23 @@ final class Ai {
         return run(c, prompt, err);
     }
 
+    /** Classe une notif: "URGENT", "PUB" ou "NORMAL" (null si l'IA est indisponible). */
+    static String classify(Context c, String app, String title, String text) {
+        if (text.length() > 600) text = text.substring(0, 600);
+        String prompt = "Classe cette notification de téléphone en UN seul mot parmi : URGENT, NORMAL, PUB.\n"
+                + "URGENT = quelqu'un me demande ou m'attend, appel manqué d'un proche, message personnel pressé, "
+                + "rdv ou réunion imminente, alerte sécurité, code de validation, livraison qui arrive maintenant.\n"
+                + "PUB = promo, soldes, réduction, newsletter, recommandation, jeu, 'découvrez', rappel d'appli sans intérêt.\n"
+                + "NORMAL = tout le reste.\nRéponds uniquement par le mot.\n\n"
+                + "Appli : " + app + "\nTitre : " + title + "\nTexte : " + text;
+        String r = run(c, prompt, new StringBuilder());
+        if (r == null) return null;
+        r = r.toUpperCase();
+        if (r.contains("URGENT")) return "URGENT";
+        if (r.contains("PUB")) return "PUB";
+        return "NORMAL";
+    }
+
     private static String run(Context c, String prompt, StringBuilder err) {
         String out = null;
         String gk = Prefs.groqKey(c);
