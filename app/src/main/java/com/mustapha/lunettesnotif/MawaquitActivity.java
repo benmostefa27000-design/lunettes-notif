@@ -19,8 +19,8 @@ import android.widget.Toast;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Reglage ultra simple de Mawaquit: que faire au rappel, que faire a l'heure de la priere. */
-public class MawaquitActivity extends Activity {
+/** Reglage ultra simple de Mawaqit: que faire au rappel, que faire a l'heure de la priere. */
+public class MawaqitActivity extends Activity {
     static final String REMINDER_WORDS = "min,mn,dans,avant,before,minute";
     private static final int ADHAN = 0, READ = 1, NOTHING = 2;
 
@@ -32,7 +32,7 @@ public class MawaquitActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
-        setTitle("Mawaquit");
+        setTitle("Mawaqit");
         pkg = findPkg();
 
         ScrollView sv = new ScrollView(this);
@@ -44,7 +44,7 @@ public class MawaquitActivity extends Activity {
 
         TextView title = new TextView(this);
         title.setTag("free");
-        title.setText("🕌  Mawaquit");
+        title.setText("🕌  Mawaqit");
         title.setTextColor(Ui.TEXT);
         title.setTextSize(26);
         title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
@@ -52,8 +52,8 @@ public class MawaquitActivity extends Activity {
         root.addView(title);
 
         if (pkg == null) {
-            root.addView(hdr("Mawaquit introuvable"));
-            root.addView(note("L'appli Mawaquit n'est pas détectée sur ce téléphone. Installe-la puis reviens ici."));
+            root.addView(hdr("Mawaqit introuvable"));
+            root.addView(note("L'appli Mawaqit n'est pas détectée sur ce téléphone. Installe-la puis reviens ici."));
             Ui.skin(root);
             return;
         }
@@ -68,7 +68,7 @@ public class MawaquitActivity extends Activity {
         }
 
         root.addView(hdr("🔔  Rappel avant la prière"));
-        root.addView(note("La notification « Dhuhr dans 10 minutes » (le délai se règle dans Mawaquit)."));
+        root.addView(note("La notification « Dhuhr dans 10 minutes » (le délai se règle dans Mawaqit)."));
         gReminder = group(root, curRem);
 
         root.addView(hdr("🕌  À l'heure de la prière"));
@@ -95,7 +95,7 @@ public class MawaquitActivity extends Activity {
         Button test = new Button(this);
         test.setText("Écouter");
         test.setOnClickListener(new View.OnClickListener() {
-            @Override public void onClick(View v) { AppCfg.play(MawaquitActivity.this, adhan, null, null); }
+            @Override public void onClick(View v) { AppCfg.play(MawaqitActivity.this, adhan, null, null); }
         });
         root.addView(test);
 
@@ -192,8 +192,8 @@ public class MawaquitActivity extends Activity {
         main.addCategory(Intent.CATEGORY_LAUNCHER);
         for (ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
             String p = ri.activityInfo.packageName;
-            if (p.toLowerCase().contains("mawaquit")
-                    || ri.loadLabel(pm).toString().toLowerCase().contains("mawaquit")) return p;
+            String s = (p + " " + ri.loadLabel(pm)).toLowerCase();
+            if (s.contains("mawaqit") || s.contains("mawaquit") || s.contains("mawaki")) return p;
         }
         return null;
     }
