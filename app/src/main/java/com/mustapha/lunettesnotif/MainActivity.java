@@ -32,6 +32,7 @@ public class MainActivity extends Activity {
     private TextView statusAccess;
     private TextView statusGlasses;
     private TextView statusTap;
+    private TextView heroStatus;
     private TextView speedLabel;
     private Button quietStartBtn;
     private Button quietEndBtn;
@@ -45,9 +46,16 @@ public class MainActivity extends Activity {
     private TextView label(String t, boolean bold) {
         TextView tv = new TextView(this);
         tv.setText(t);
-        tv.setTextSize(bold ? 17 : 14);
-        if (bold) tv.setPadding(0, dp(18), 0, dp(4));
-        else tv.setPadding(0, dp(4), 0, dp(4));
+        if (bold) {
+            tv.setTag("hdr");
+            tv.setTextSize(18);
+            tv.setTextColor(Ui.TEXT);
+            tv.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        } else {
+            tv.setTextSize(13);
+            tv.setTextColor(Ui.MUTED);
+            tv.setPadding(0, dp(6), 0, dp(4));
+        }
         return tv;
     }
 
@@ -81,21 +89,77 @@ public class MainActivity extends Activity {
         }
         setTitle("Lunettes Notif");
 
+        if (getActionBar() != null) getActionBar().hide();
         ScrollView sv = new ScrollView(this);
-        LinearLayout root = new LinearLayout(this);
-        root.setOrientation(LinearLayout.VERTICAL);
-        root.setPadding(dp(16), dp(8), dp(16), dp(24));
+        sv.setBackgroundColor(Ui.BG);
+        sv.setFillViewport(true);
+        LinearLayout root = new Ui.CardRoot(this);
+        root.setPadding(dp(14), dp(10), dp(14), dp(28));
         sv.addView(root);
         setContentView(sv);
 
         final Context c = this;
         SharedPreferences sp = Prefs.sp(this);
 
+        // --- Bandeau ---
+        LinearLayout hero = new LinearLayout(this);
+        hero.setTag("free");
+        hero.setOrientation(LinearLayout.VERTICAL);
+        hero.setBackground(Ui.grad(this, 0xFF5B3DF5, 0xFF00A3D9, 26));
+        hero.setPadding(dp(20), dp(24), dp(20), dp(16));
+        TextView ht = new TextView(this);
+        ht.setText("Lunettes Notif");
+        ht.setTextColor(0xFFFFFFFF);
+        ht.setTextSize(30);
+        ht.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        hero.addView(ht);
+        TextView hs = new TextView(this);
+        hs.setText("Tes notifications, directement dans tes oreilles.");
+        hs.setTextColor(0xCCFFFFFF);
+        hs.setTextSize(14);
+        hs.setPadding(0, dp(2), 0, dp(10));
+        hero.addView(hs);
+        heroStatus = new TextView(this);
+        heroStatus.setTextColor(0xFFFFFFFF);
+        heroStatus.setTextSize(13);
+        heroStatus.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        heroStatus.setPadding(dp(12), dp(6), dp(12), dp(6));
+        LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hp.setMargins(0, 0, 0, dp(14));
+        hero.addView(heroStatus, hp);
+        LinearLayout tiles = new LinearLayout(this);
+        tiles.setOrientation(LinearLayout.HORIZONTAL);
+        LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f);
+        tp.setMargins(dp(3), 0, dp(3), 0);
+        tiles.addView(Ui.tile(this, "🔊", "Tester", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (testSpeaker == null) testSpeaker = new Speaker(MainActivity.this, true);
+                testSpeaker.speak("Test. Les notifications de ton téléphone seront lues dans tes lunettes.");
+            }
+        }), tp);
+        tiles.addView(Ui.tile(this, "📞", "Appeler", new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, CallActivity.class)); }
+        }), tp);
+        tiles.addView(Ui.tile(this, "🗓️", "Agenda", new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, AgendaActivity.class)); }
+        }), tp);
+        tiles.addView(Ui.tile(this, "🎵", "Sons", new View.OnClickListener() {
+            @Override public void onClick(View v) { startActivity(new Intent(MainActivity.this, AppCfgActivity.class)); }
+        }), tp);
+        hero.addView(tiles);
+        LinearLayout.LayoutParams hl = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        hl.setMargins(0, 0, 0, dp(14));
+        root.addView(hero, hl);
+
         // --- Etat ---
         root.addView(label("État", true));
         statusAccess = label("", false);
         statusGlasses = label("", false);
         statusTap = label("", false);
+        statusAccess.setTextColor(Ui.TEXT); statusGlasses.setTextColor(Ui.TEXT); statusTap.setTextColor(Ui.TEXT);
+        statusAccess.setTextSize(14); statusGlasses.setTextSize(14); statusTap.setTextSize(14);
         root.addView(statusAccess);
         root.addView(statusGlasses);
         root.addView(button("1. Autoriser l'accès aux notifications", new View.OnClickListener() {
@@ -140,25 +204,10 @@ public class MainActivity extends Activity {
             }
         }));
 
-        root.addView(button("Appeler à la voix (téléphone ou WhatsApp)", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, CallActivity.class));
-            }
-        }));
-
+        
         // --- Lecture ---
         root.addView(label("Lecture", true));
-        root.addView(button("Phrase / son perso par appli", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, AppCfgActivity.class));
-            }
-        }));
-        root.addView(button("Dire l'heure et l'agenda", new View.OnClickListener() {
-            @Override public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, AgendaActivity.class));
-            }
-        }));
-        root.addView(toggle("Lecture des notifications activée", Prefs.enabled(c), "enabled"));
+                        root.addView(toggle("Lecture des notifications activée", Prefs.enabled(c), "enabled"));
         root.addView(toggle("Seulement si les lunettes sont connectées", Prefs.onlyGlasses(c), "onlyGlasses"));
         root.addView(toggle("Seulement quand l'écran est éteint", Prefs.onlyScreenOff(c), "onlyScreenOff"));
         root.addView(toggle("Volume, power ou écran touché = arrêter la lecture", Prefs.tapStop(c), "tapStop"));
@@ -295,6 +344,9 @@ public class MainActivity extends Activity {
                         .show();
             }
         }));
+
+        Ui.skin(root);
+        refresh();
 
         if (Build.VERSION.SDK_INT >= 31
                 && checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT)
@@ -444,6 +496,10 @@ public class MainActivity extends Activity {
         statusTap.setText(lk.isEmpty()
                 ? "👆 Arrêt : aucun appui reçu pour l'instant" + ov
                 : "👆 Dernier appui reçu : " + lk + ov);
+        boolean ok = access && g != null;
+        heroStatus.setText(ok ? "●  Actif · lunettes connectées"
+                : (!access ? "●  Accès aux notifications à autoriser" : "●  Lunettes non détectées"));
+        heroStatus.setBackground(Ui.rect(this, ok ? 0x6639D98A : 0x66FFB84D, 20, 0));
         quietStartBtn.setText("De " + Util.fmtTime(Prefs.quietStart(this)));
         quietEndBtn.setText("À " + Util.fmtTime(Prefs.quietEnd(this)));
     }
