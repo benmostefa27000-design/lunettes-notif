@@ -1,0 +1,200 @@
+package com.mustapha.lunettesnotif;
+
+import android.app.Activity;
+import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
+import android.media.RingtoneManager;
+import android.net.Uri;
+import android.os.Bundle;
+import android.view.View;
+import android.widget.Button;
+import android.widget.LinearLayout;
+import android.widget.RadioButton;
+import android.widget.RadioGroup;
+import android.widget.ScrollView;
+import android.widget.TextView;
+import android.widget.Toast;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/** Reglage ultra simple de Mawaquit: que faire au rappel, que faire a l'heure de la priere. */
+public class MawaquitActivity extends Activity {
+    static final String REMINDER_WORDS = "min,mn,dans,avant,before,minute";
+    private static final int ADHAN = 0, READ = 1, NOTHING = 2;
+
+    private String pkg;
+    private String adhan = "";
+    private RadioGroup gReminder, gTime;
+    private TextView soundInfo;
+
+    @Override
+    protected void onCreate(Bundle b) {
+        super.onCreate(b);
+        setTitle("Mawaquit");
+        pkg = findPkg();
+
+        ScrollView sv = new ScrollView(this);
+        sv.setBackgroundColor(Ui.BG);
+        LinearLayout root = new Ui.CardRoot(this);
+        root.setPadding(Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 14), Ui.dp(this, 28));
+        sv.addView(root);
+        setContentView(sv);
+
+        TextView title = new TextView(this);
+        title.setTag("free");
+        title.setText("🕌  Mawaquit");
+        title.setTextColor(Ui.TEXT);
+        title.setTextSize(26);
+        title.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        title.setPadding(0, 0, 0, Ui.dp(this, 12));
+        root.addView(title);
+
+        if (pkg == null) {
+            root.addView(hdr("Mawaquit introuvable"));
+            root.addView(note("L'appli Mawaquit n'est pas détectée sur ce téléphone. Installe-la puis reviens ici."));
+            Ui.skin(root);
+            return;
+        }
+
+        List<AppCfg> rules = AppCfg.rules(this, pkg);
+        int curRem = READ, curTime = ADHAN;
+        for (AppCfg r : rules) {
+            boolean isRem = !r.match.trim().isEmpty();
+            int v = r.ignore ? NOTHING : (!r.sound.isEmpty() ? ADHAN : READ);
+            if (!r.sound.isEmpty()) adhan = r.sound;
+            if (isRem) curRem = v; else curTime = v;
+        }
+
+        root.addView(hdr("🔔  Rappel avant la prière"));
+        root.addView(note("La notification « Dhuhr dans 10 minutes » (le délai se règle dans Mawaquit)."));
+        gReminder = group(root, curRem);
+
+        root.addView(hdr("🕌  À l'heure de la prière"));
+        root.addView(note("La notification qui arrive au moment de l'adhan."));
+        gTime = group(root, curTime);
+
+        root.addView(hdr("🎵  Son de l'adhan"));
+        soundInfo = note("");
+        root.addView(soundInfo);
+        showSound();
+        Button pick = new Button(this);
+        pick.setText("Choisir le son");
+        pick.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(RingtoneManager.ACTION_RINGTONE_PICKER);
+                i.putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL);
+                i.putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false);
+                i.putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Son de l'adhan");
+                if (!adhan.isEmpty()) i.putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, Uri.parse(adhan));
+                startActivityForResult(i, 31);
+            }
+        });
+        root.addView(pick);
+        Button test = new Button(this);
+        test.setText("Écouter");
+        test.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { AppCfg.play(MawaquitActivity.this, adhan, null, null); }
+        });
+        root.addView(test);
+
+        Button save = new Button(this);
+        save.setText("1. Enregistrer");
+        save.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) { save(); }
+        });
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+        lp.setMargins(0, Ui.dp(this, 6), 0, 0);
+        save.setTag("free");
+        root.addView(save, lp);
+        Ui.skin(root);
+    }
+
+    private TextView hdr(String t) {
+        TextView h = new TextView(this);
+        h.setTag("hdr");
+        h.setText(t);
+        h.setTextColor(Ui.TEXT);
+        h.setTextSize(17);
+        h.setTypeface(android.graphics.Typeface.DEFAULT_BOLD);
+        return h;
+    }
+
+    private TextView note(String t) {
+        TextView n = new TextView(this);
+        n.setText(t);
+        n.setTextColor(Ui.MUTED);
+        n.setTextSize(13);
+        n.setPadding(0, Ui.dp(this, 4), 0, Ui.dp(this, 6));
+        return n;
+    }
+
+    private RadioGroup group(LinearLayout root, int sel) {
+        RadioGroup g = new RadioGroup(this);
+        String[] names = {"🔊 Jouer l'adhan (le son)", "🗣️ Lire la notification", "🔇 Ne rien dire"};
+        for (int i = 0; i < names.length; i++) {
+            RadioButton rb = new RadioButton(this);
+            rb.setId(100 + i);
+            rb.setText(names[i]);
+            rb.setTextSize(15);
+            rb.setPadding(0, Ui.dp(this, 8), 0, Ui.dp(this, 8));
+            g.addView(rb);
+        }
+        g.check(100 + sel);
+        root.addView(g);
+        return g;
+    }
+
+    private void showSound() {
+        soundInfo.setText(adhan.isEmpty() ? "Aucun son choisi : choisis-en un pour pouvoir jouer l'adhan."
+                : "Son choisi ✔");
+    }
+
+    private void save() {
+        int rem = gReminder.getCheckedRadioButtonId() - 100;
+        int tm = gTime.getCheckedRadioButtonId() - 100;
+        if ((rem == ADHAN || tm == ADHAN) && adhan.isEmpty()) {
+            Toast.makeText(this, "Choisis d'abord un son pour l'adhan", Toast.LENGTH_LONG).show();
+            return;
+        }
+        List<AppCfg> list = new ArrayList<>();
+        AppCfg r = make(rem);
+        r.match = REMINDER_WORDS;
+        list.add(r);
+        list.add(make(tm)); // regle par defaut (sans mot-cle)
+        AppCfg.saveRules(this, pkg, list);
+        Toast.makeText(this, "Enregistré ✅", Toast.LENGTH_SHORT).show();
+        finish();
+    }
+
+    private AppCfg make(int v) {
+        AppCfg c = new AppCfg();
+        if (v == ADHAN) c.sound = adhan;
+        else if (v == READ) c.real = true;
+        else c.ignore = true;
+        return c;
+    }
+
+    @Override
+    protected void onActivityResult(int req, int res, Intent data) {
+        if (req == 31 && res == RESULT_OK && data != null) {
+            Uri u = data.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI);
+            adhan = u == null ? "" : u.toString();
+            showSound();
+        }
+    }
+
+    private String findPkg() {
+        PackageManager pm = getPackageManager();
+        Intent main = new Intent(Intent.ACTION_MAIN);
+        main.addCategory(Intent.CATEGORY_LAUNCHER);
+        for (ResolveInfo ri : pm.queryIntentActivities(main, 0)) {
+            String p = ri.activityInfo.packageName;
+            if (p.toLowerCase().contains("mawaquit")
+                    || ri.loadLabel(pm).toString().toLowerCase().contains("mawaquit")) return p;
+        }
+        return null;
+    }
+}
