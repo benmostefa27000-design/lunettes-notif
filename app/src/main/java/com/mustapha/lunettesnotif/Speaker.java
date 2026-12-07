@@ -103,8 +103,14 @@ final class Speaker {
                     }
                     tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                         @Override public void onStart(String id) {}
-                        @Override public void onDone(String id) { finished(); fire(id); }
-                        @Override public void onError(String id) { finished(); fire(id); }
+                        @Override public void onDone(String id) {
+                            if (isFileId(id)) { queuePlay(id); return; }
+                            finished(); fire(id);
+                        }
+                        @Override public void onError(String id) {
+                            if (isFileId(id)) { dropFile(id); }
+                            finished(); fire(id);
+                        }
                     });
                     applyVoice();
                     ready = true;
@@ -313,6 +319,7 @@ final class Speaker {
             pending = 0;
             synchronized (callbacks) { callbacks.clear(); }
             try { if (tts != null) tts.stop(); } catch (Throwable ignored) {}
+            stopFiles();
             abandonFocus();
             r = onStopped;
         }
@@ -408,11 +415,98 @@ final class Speaker {
         if (after != null) {
             synchronized (callbacks) { callbacks.put(id, after); }
         }
-        int r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, id);
+        int r;
+        android.media.AudioDeviceInfo dev = (android.os.Build.VERSION.SDK_INT >= 28 && Prefs.onlyGlasses(ctx))
+                ? Util.glassesDevice(ctx) : null;
+        if (dev != null) {
+            // le son est envoye explicitement aux lunettes (pas a la voiture)
+            synchronized (fileIds) { fileIds.add(id); }
+            r = tts.synthesizeToFile(text, null, fileFor(id), id);
+            if (r != TextToSpeech.SUCCESS) { synchronized (fileIds) { fileIds.remove(id); } }
+        } else {
+            r = tts.speak(text, TextToSpeech.QUEUE_ADD, null, id);
+        }
         if (r != TextToSpeech.SUCCESS) {
             finished();
             fire(id);
         }
+    }
+
+    // ---- lecture dirigee vers les lunettes ----
+    private final Set<String> fileIds = new java.util.HashSet<>();
+    private final java.util.ArrayDeque<String> playQ = new java.util.ArrayDeque<>();
+    private android.media.MediaPlayer curMp;
+    private boolean playingFile;
+
+    private java.io.File fileFor(String id) { return new java.io.File(ctx.getCacheDir(), "tts_" + id + ".wav"); }
+
+    private boolean isFileId(String id) { synchronized (fileIds) { return fileIds.remove(id); } }
+
+    private void dropFile(String id) { try { fileFor(id).delete(); } catch (Throwable ignored) {} }
+
+    private void queuePlay(final String id) {
+        main.post(new Runnable() {
+            @Override public void run() {
+                playQ.add(id);
+                playNext();
+            }
+        });
+    }
+
+    private void playNext() {
+        if (playingFile || playQ.isEmpty()) return;
+        final String id = playQ.poll();
+        playingFile = true;
+        final java.io.File f = fileFor(id);
+        try {
+            final android.media.MediaPlayer mp = new android.media.MediaPlayer();
+            curMp = mp;
+            mp.setAudioAttributes(attrs);
+            mp.setDataSource(f.getAbsolutePath());
+            android.media.AudioDeviceInfo dev = Util.glassesDevice(ctx);
+            if (dev != null && android.os.Build.VERSION.SDK_INT >= 28) mp.setPreferredDevice(dev);
+            final Runnable done = new Runnable() {
+                @Override public void run() {
+                    try { mp.release(); } catch (Throwable ignored) {}
+                    if (curMp == mp) curMp = null;
+                    f.delete();
+                    playingFile = false;
+                    finished();
+                    fire(id);
+                    playNext();
+                }
+            };
+            mp.setOnCompletionListener(new android.media.MediaPlayer.OnCompletionListener() {
+                @Override public void onCompletion(android.media.MediaPlayer m) { done.run(); }
+            });
+            mp.setOnErrorListener(new android.media.MediaPlayer.OnErrorListener() {
+                @Override public boolean onError(android.media.MediaPlayer m, int w, int e) { done.run(); return true; }
+            });
+            mp.prepare();
+            mp.start();
+        } catch (Throwable t) {
+            f.delete();
+            playingFile = false;
+            finished();
+            fire(id);
+            playNext();
+        }
+    }
+
+    private void stopFiles() {
+        main.post(new Runnable() {
+            @Override public void run() {
+                playQ.clear();
+                synchronized (fileIds) { fileIds.clear(); }
+                playingFile = false;
+                android.media.MediaPlayer m = curMp;
+                curMp = null;
+                if (m != null) {
+                    try { m.stop(); } catch (Throwable ignored) {}
+                    try { m.release(); } catch (Throwable ignored) {}
+                }
+            }
+        });
     }
 
     private void fire(String id) {

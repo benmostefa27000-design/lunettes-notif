@@ -49,40 +49,35 @@ final class Util {
         return null;
     }
 
-    /**
-     * Vrai si le son des medias sortirait bien vers les lunettes (et pas vers la voiture ou autre).
-     * Android 13+: on demande au systeme la vraie sortie active. Avant: simple detection des lunettes.
-     */
+    /** Les lunettes sont-elles disponibles comme sortie audio ? */
     static boolean glassesActive(Context c) {
-        String name = glassesName(c);
-        if (name == null) return false;
-        if (android.os.Build.VERSION.SDK_INT < 33) return true;
+        return glassesName(c) != null;
+    }
+
+    /** La sortie audio des lunettes (pour forcer le son dessus, meme si la voiture est aussi connectee). */
+    static AudioDeviceInfo glassesDevice(Context c) {
         try {
             AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
-            android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
-                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
-                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build();
-            List<AudioDeviceInfo> routed = am.getDevicesForAttributes(attrs);
-            if (routed == null || routed.isEmpty()) return true;
             String kw = Prefs.keywords(c).trim().toLowerCase(Locale.ROOT);
-            // adresses des sorties Bluetooth dont le nom correspond aux lunettes
-            List<String> addrs = new ArrayList<>();
+            AudioDeviceInfo any = null;
             for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                int t = d.getType();
+                if (t != AudioDeviceInfo.TYPE_BLUETOOTH_A2DP && t != AudioDeviceInfo.TYPE_BLUETOOTH_SCO
+                        && t != 26) continue;
                 CharSequence n = d.getProductName();
                 String low = n == null ? "" : n.toString().toLowerCase(Locale.ROOT);
-                boolean match = kw.isEmpty();
+                if (kw.isEmpty()) return d;
                 for (String k : kw.split(",")) {
                     k = k.trim();
-                    if (!k.isEmpty() && low.contains(k)) match = true;
+                    if (!k.isEmpty() && low.contains(k)) {
+                        if (t == AudioDeviceInfo.TYPE_BLUETOOTH_A2DP) return d;
+                        any = d;
+                    }
                 }
-                if (match) addrs.add(d.getAddress());
             }
-            for (AudioDeviceInfo r : routed) {
-                if (addrs.contains(r.getAddress())) return true;
-            }
-            return false;
+            return any;
         } catch (Throwable t) {
-            return true;
+            return null;
         }
     }
 
