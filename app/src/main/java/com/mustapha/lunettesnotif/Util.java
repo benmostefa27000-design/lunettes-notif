@@ -49,6 +49,43 @@ final class Util {
         return null;
     }
 
+    /**
+     * Vrai si le son des medias sortirait bien vers les lunettes (et pas vers la voiture ou autre).
+     * Android 13+: on demande au systeme la vraie sortie active. Avant: simple detection des lunettes.
+     */
+    static boolean glassesActive(Context c) {
+        String name = glassesName(c);
+        if (name == null) return false;
+        if (android.os.Build.VERSION.SDK_INT < 33) return true;
+        try {
+            AudioManager am = (AudioManager) c.getSystemService(Context.AUDIO_SERVICE);
+            android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
+                    .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
+                    .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build();
+            List<android.media.AudioDeviceAttributes> routed = am.getAudioDevicesForAttributes(attrs);
+            if (routed == null || routed.isEmpty()) return true;
+            String kw = Prefs.keywords(c).trim().toLowerCase(Locale.ROOT);
+            // adresses des sorties Bluetooth dont le nom correspond aux lunettes
+            List<String> addrs = new ArrayList<>();
+            for (AudioDeviceInfo d : am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)) {
+                CharSequence n = d.getProductName();
+                String low = n == null ? "" : n.toString().toLowerCase(Locale.ROOT);
+                boolean match = kw.isEmpty();
+                for (String k : kw.split(",")) {
+                    k = k.trim();
+                    if (!k.isEmpty() && low.contains(k)) match = true;
+                }
+                if (match) addrs.add(d.getAddress());
+            }
+            for (android.media.AudioDeviceAttributes r : routed) {
+                if (addrs.contains(r.getAddress())) return true;
+            }
+            return false;
+        } catch (Throwable t) {
+            return true;
+        }
+    }
+
     static String fmtTime(int minutes) {
         return String.format(Locale.getDefault(), "%02d:%02d", minutes / 60, minutes % 60);
     }

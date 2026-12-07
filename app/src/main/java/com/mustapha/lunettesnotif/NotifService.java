@@ -113,7 +113,7 @@ public class NotifService extends NotificationListenerService {
             }
         } finally { cur.close(); }
         if (say == null) return;
-        if (Prefs.onlyGlasses(c) && Util.glassesName(c) == null) return;
+        if (Prefs.onlyGlasses(c) && !Util.glassesActive(c)) return;
         AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         int mode = am.getMode();
         if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
@@ -173,7 +173,7 @@ public class NotifService extends NotificationListenerService {
                 || mode == AudioManager.MODE_IN_COMMUNICATION
                 || mode == AudioManager.MODE_RINGTONE) return; // pas pendant un appel
 
-        if (Prefs.onlyGlasses(c) && Util.glassesName(c) == null) return;
+        if (Prefs.onlyGlasses(c) && !Util.glassesActive(c)) return;
 
         Bundle e = n.extras;
         if (e == null) return;

@@ -208,7 +208,7 @@ public class MainActivity extends Activity {
         // --- Lecture ---
         root.addView(label("Lecture", true));
                         root.addView(toggle("Lecture des notifications activée", Prefs.enabled(c), "enabled"));
-        root.addView(toggle("Seulement si les lunettes sont connectées", Prefs.onlyGlasses(c), "onlyGlasses"));
+        root.addView(toggle("Seulement dans les lunettes (rien dans la voiture)", Prefs.onlyGlasses(c), "onlyGlasses"));
         root.addView(toggle("Seulement quand l'écran est éteint", Prefs.onlyScreenOff(c), "onlyScreenOff"));
         root.addView(toggle("Volume, power ou écran touché = arrêter la lecture", Prefs.tapStop(c), "tapStop"));
         root.addView(toggle("Résumer quand plusieurs notifications arrivent d'un coup", Prefs.group(c), "group"));
