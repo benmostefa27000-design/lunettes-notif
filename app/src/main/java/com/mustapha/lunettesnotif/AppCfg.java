@@ -13,30 +13,87 @@ import org.json.JSONObject;
 final class AppCfg {
     AppCfg() {}
 
-    String phrase = "", sound = "";
-    boolean real = false;
+    String match = "", phrase = "", sound = "";
+    boolean real = false, ignore = false;
 
     static JSONObject all(Context c) {
         try { return new JSONObject(Prefs.sp(c).getString("appcfg", "{}")); }
         catch (Throwable t) { return new JSONObject(); }
     }
 
-    static AppCfg get(Context c, String pkg) {
+    private static AppCfg fromJson(JSONObject o) {
         AppCfg r = new AppCfg();
-        JSONObject o = all(c).optJSONObject(pkg);
-        if (o != null) { r.phrase = o.optString("p", ""); r.sound = o.optString("s", ""); r.real = o.optBoolean("r", false); }
+        r.match = o.optString("m", ""); r.phrase = o.optString("p", ""); r.sound = o.optString("s", "");
+        r.real = o.optBoolean("r", false); r.ignore = o.optBoolean("i", false);
         return r;
+    }
+
+    /** Toutes les regles d'une appli (ancien format: un seul objet = regle par defaut). */
+    static java.util.List<AppCfg> rules(Context c, String pkg) {
+        java.util.List<AppCfg> out = new java.util.ArrayList<>();
+        JSONObject root = all(c);
+        org.json.JSONArray arr = root.optJSONArray(pkg);
+        if (arr != null) {
+            for (int i = 0; i < arr.length(); i++) {
+                JSONObject o = arr.optJSONObject(i);
+                if (o != null) out.add(fromJson(o));
+            }
+        } else {
+            JSONObject o = root.optJSONObject(pkg);
+            if (o != null) out.add(fromJson(o));
+        }
+        return out;
+    }
+
+    static void saveRules(Context c, String pkg, java.util.List<AppCfg> list) {
+        try {
+            JSONObject a = all(c);
+            if (list.isEmpty()) a.remove(pkg);
+            else {
+                org.json.JSONArray arr = new org.json.JSONArray();
+                for (AppCfg v : list) {
+                    arr.put(new JSONObject().put("m", v.match.trim()).put("p", v.phrase.trim())
+                            .put("s", v.sound).put("r", v.real).put("i", v.ignore));
+                }
+                a.put(pkg, arr);
+            }
+            Prefs.sp(c).edit().putString("appcfg", a.toString()).apply();
+        } catch (Throwable ignored) { }
+    }
+
+    boolean matches(String title, String text) {
+        String m = match.trim();
+        if (m.isEmpty()) return true;
+        String hay = (title + " " + text).toLowerCase();
+        for (String k : m.toLowerCase().split(",")) {
+            k = k.trim();
+            if (!k.isEmpty() && hay.contains(k)) return true;
+        }
+        return false;
+    }
+
+    /** Premiere regle a mot-cle qui correspond, sinon la regle par defaut (sans mot-cle), sinon null. */
+    static AppCfg find(Context c, String pkg, String title, String text) {
+        AppCfg def = null;
+        for (AppCfg r : rules(c, pkg)) {
+            if (r.match.trim().isEmpty()) { if (def == null) def = r; }
+            else if (r.matches(title, text)) return r;
+        }
+        return def;
     }
 
     boolean empty() { return phrase.trim().isEmpty() && sound.isEmpty() && !real; }
 
-    static void save(Context c, String pkg, AppCfg v) {
-        try {
-            JSONObject a = all(c);
-            if (v.empty()) a.remove(pkg);
-            else a.put(pkg, new JSONObject().put("p", v.phrase.trim()).put("s", v.sound).put("r", v.real));
-            Prefs.sp(c).edit().putString("appcfg", a.toString()).apply();
-        } catch (Throwable ignored) { }
+    String summary() {
+        StringBuilder sb = new StringBuilder();
+        sb.append(match.trim().isEmpty() ? "Toutes les notifs" : "Contient « " + match.trim() + " »").append(" → ");
+        if (ignore) return sb.append("ne rien lire").toString();
+        boolean any = false;
+        if (!sound.isEmpty()) { sb.append("son"); any = true; }
+        if (!phrase.trim().isEmpty()) { sb.append(any ? " + " : "").append("phrase"); any = true; }
+        if (real) { sb.append(any ? " + " : "").append("notif lue"); any = true; }
+        if (!any) sb.append("lecture normale");
+        return sb.toString();
     }
 
     String expand(String app, String title, String text) {

@@ -231,8 +231,9 @@ public class NotifService extends NotificationListenerService {
 
         Rules.log(c, app, ct, cx);
         Item it = new Item(app, ct, cx, say, kind);
-        final AppCfg cfg = AppCfg.get(c, pkg);
-        if (!cfg.empty()) {
+        final AppCfg cfg = AppCfg.find(c, pkg, ct, cx);
+        if (cfg != null && cfg.ignore) return;
+        if (cfg != null && !cfg.empty()) {
             String ph = cfg.expand(app, ct, cx);
             if (cfg.real) ph = (ph.isEmpty() ? "" : ph + ". ") + say;
             final String phrase = ph;
