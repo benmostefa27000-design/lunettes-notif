@@ -267,7 +267,7 @@ public class MainActivity extends Activity {
         root.addView(label("Applis", true));
         root.addView(button("🕌 Mawaqit : réglage simple", new View.OnClickListener() {
             @Override public void onClick(View v) {
-                startActivity(new Intent(MainActivity.this, MawaquitActivity.class));
+                startActivity(new Intent(MainActivity.this, MawaqitActivity.class));
             }
         }));
         root.addView(button("Choisir les applis lues", new View.OnClickListener() {
