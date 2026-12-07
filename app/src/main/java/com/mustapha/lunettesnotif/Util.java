@@ -62,7 +62,7 @@ final class Util {
             android.media.AudioAttributes attrs = new android.media.AudioAttributes.Builder()
                     .setUsage(android.media.AudioAttributes.USAGE_MEDIA)
                     .setContentType(android.media.AudioAttributes.CONTENT_TYPE_SPEECH).build();
-            List<android.media.AudioDeviceAttributes> routed = am.getAudioDevicesForAttributes(attrs);
+            List<AudioDeviceInfo> routed = am.getDevicesForAttributes(attrs);
             if (routed == null || routed.isEmpty()) return true;
             String kw = Prefs.keywords(c).trim().toLowerCase(Locale.ROOT);
             // adresses des sorties Bluetooth dont le nom correspond aux lunettes
@@ -77,7 +77,7 @@ final class Util {
                 }
                 if (match) addrs.add(d.getAddress());
             }
-            for (android.media.AudioDeviceAttributes r : routed) {
+            for (AudioDeviceInfo r : routed) {
                 if (addrs.contains(r.getAddress())) return true;
             }
             return false;
