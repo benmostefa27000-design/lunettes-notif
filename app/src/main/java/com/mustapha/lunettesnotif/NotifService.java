@@ -229,12 +229,12 @@ public class NotifService extends NotificationListenerService {
         final boolean custom = !AppCfg.rules(c, pkg).isEmpty();
         synchronized (seen) {
             String prev = seen.get(sbn.getKey());
-            if (prev != null && ((kind != MSG && !custom) || prev.equals(sig))) { Journal.add(c, app, ct, "déjà lue (même notification mise à jour)"); return; }
+            if (prev != null && ((kind != MSG && kind != MAIL && !custom) || prev.equals(sig))) { Journal.add(c, app, ct, "déjà lue (même notification mise à jour)"); return; }
             if (seen.size() > 300) seen.clear();
             seen.put(sbn.getKey(), sig);
         }
         // 3. Meme appli + meme titre deja lu il y a moins de 30 min (hors conversations)
-        if (kind != MSG && !custom) {
+        if (kind != MSG && kind != MAIL && !custom) {
             long now = System.currentTimeMillis();
             String tk = pkg + "|" + ct;
             synchronized (recentTitles) {
