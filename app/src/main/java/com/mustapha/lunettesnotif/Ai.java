@@ -206,7 +206,7 @@ final class Ai {
         String res;
         try {
             con.setConnectTimeout(5000);
-            con.setReadTimeout(readMs);
+            con.setReadTimeout(8000);
             con.setRequestProperty("Authorization", "Bearer " + key);
             if (con.getResponseCode() >= 400) return null;
             res = read(con.getInputStream());
@@ -251,7 +251,7 @@ final class Ai {
         HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
         try {
             con.setConnectTimeout(5000);
-            con.setReadTimeout(8000);
+            con.setReadTimeout(readMs);
             con.setRequestMethod("POST");
             con.setDoOutput(true);
             con.setRequestProperty("Content-Type", "application/json");
