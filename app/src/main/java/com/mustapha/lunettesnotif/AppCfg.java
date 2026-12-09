@@ -97,6 +97,7 @@ final class AppCfg {
     }
 
     String expand(String app, String title, String text) {
+        if (phrase.trim().equals(Prayer.MARK)) return Prayer.reminder(title, text);
         return phrase.replace("{appli}", app).replace("{titre}", title).replace("{texte}", text).trim();
     }
 

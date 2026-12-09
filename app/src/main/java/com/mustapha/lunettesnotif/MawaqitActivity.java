@@ -22,7 +22,7 @@ import java.util.List;
 /** Reglage ultra simple de Mawaqit: que faire au rappel, que faire a l'heure de la priere. */
 public class MawaqitActivity extends Activity {
     static final String REMINDER_WORDS = "min,mn,dans,avant,before,minute";
-    private static final int ADHAN = 0, READ = 1, NOTHING = 2;
+    private static final int ADHAN = 0, READ = 1, NOTHING = 2, MOTIV = 3;
 
     private String pkg;
     private String adhan = "";
@@ -59,21 +59,21 @@ public class MawaqitActivity extends Activity {
         }
 
         List<AppCfg> rules = AppCfg.rules(this, pkg);
-        int curRem = READ, curTime = ADHAN;
+        int curRem = MOTIV, curTime = ADHAN;
         for (AppCfg r : rules) {
             boolean isRem = !r.match.trim().isEmpty();
-            int v = r.ignore ? NOTHING : (!r.sound.isEmpty() ? ADHAN : READ);
+            int v = r.ignore ? NOTHING : (r.phrase.trim().equals(Prayer.MARK) ? MOTIV : (!r.sound.isEmpty() ? ADHAN : READ));
             if (!r.sound.isEmpty()) adhan = r.sound;
             if (isRem) curRem = v; else curTime = v;
         }
 
         root.addView(hdr("🔔  Rappel avant la prière"));
-        root.addView(note("La notification « Dhuhr dans 10 minutes » (le délai se règle dans Mawaqit)."));
-        gReminder = group(root, curRem);
+        root.addView(note("La notification « Dhuhr dans 10 minutes ». Le délai (5, 10 min…) se règle dans Mawaqit."));
+        gReminder = group(root, curRem, true);
 
         root.addView(hdr("🕌  À l'heure de la prière"));
         root.addView(note("La notification qui arrive au moment de l'adhan."));
-        gTime = group(root, curTime);
+        gTime = group(root, curTime, false);
 
         root.addView(hdr("🎵  Son de l'adhan"));
         soundInfo = note("");
@@ -131,10 +131,11 @@ public class MawaqitActivity extends Activity {
         return n;
     }
 
-    private RadioGroup group(LinearLayout root, int sel) {
+    private RadioGroup group(LinearLayout root, int sel, boolean withMotiv) {
         RadioGroup g = new RadioGroup(this);
-        String[] names = {"🔊 Jouer l'adhan (le son)", "🗣️ Lire la notification", "🔇 Ne rien dire"};
-        for (int i = 0; i < names.length; i++) {
+        String[] names = {"🔊 Jouer l'adhan (le son)", "🗣️ Lire la notification", "🔇 Ne rien dire",
+                "💬 Phrase motivante (différente pour chaque prière)"};
+        for (int i = 0; i < (withMotiv ? names.length : 3); i++) {
             RadioButton rb = new RadioButton(this);
             rb.setId(100 + i);
             rb.setText(names[i]);
@@ -171,7 +172,8 @@ public class MawaqitActivity extends Activity {
 
     private AppCfg make(int v) {
         AppCfg c = new AppCfg();
-        if (v == ADHAN) c.sound = adhan;
+        if (v == MOTIV) c.phrase = Prayer.MARK;
+        else if (v == ADHAN) c.sound = adhan;
         else if (v == READ) c.real = true;
         else c.ignore = true;
         return c;
