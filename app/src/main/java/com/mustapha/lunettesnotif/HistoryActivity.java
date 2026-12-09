@@ -18,6 +18,20 @@ public class HistoryActivity extends Activity {
     @Override
     protected void onCreate(Bundle b) {
         super.onCreate(b);
+        if (getIntent().getBooleanExtra("drops", false)) {
+            setTitle("Notifs ignorées (et pourquoi)");
+            List<String> rows2 = new ArrayList<>();
+            for (String s : Journal.list(this)) {
+                String[] p = s.split("\t", -1);
+                if (p.length < 4) continue;
+                rows2.add(p[0] + "  " + p[1] + (p[2].isEmpty() ? "" : " — " + p[2]) + "\n→ " + p[3]);
+            }
+            if (rows2.isEmpty()) rows2.add("Rien d'ignoré pour l'instant.");
+            ListView l2 = new ListView(this);
+            l2.setAdapter(new ArrayAdapter<>(this, android.R.layout.simple_list_item_1, rows2));
+            setContentView(l2);
+            return;
+        }
         setTitle("Dernières notifs lues (tape pour bloquer)");
         final List<String[]> rows = new ArrayList<>();
         List<String> labels = new ArrayList<>();

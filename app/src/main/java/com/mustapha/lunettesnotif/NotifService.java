@@ -136,7 +136,7 @@ public class NotifService extends NotificationListenerService {
             }
         } finally { cur.close(); }
         if (say == null) return;
-        if (Prefs.onlyGlasses(c) && !Util.glassesActive(c)) return;
+        if (Prefs.onlyGlasses(c) && !Util.glassesActive(c)) { Journal.add(c, appLabel(pkg), "", "lunettes non connectées"); return; }
         AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         int mode = am.getMode();
         if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
@@ -171,7 +171,7 @@ public class NotifService extends NotificationListenerService {
 
         Notification n = sbn.getNotification();
         if (n == null) return;
-        if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) return;
+        if ((n.flags & Notification.FLAG_GROUP_SUMMARY) != 0) { Journal.add(c, appLabel(pkg), "", "résumé de groupe (les messages détaillés sont lus à part)"); return; }
         if ((n.flags & Notification.FLAG_ONGOING_EVENT) != 0) return;
         if ((n.flags & Notification.FLAG_FOREGROUND_SERVICE) != 0) return;
 
@@ -182,19 +182,19 @@ public class NotifService extends NotificationListenerService {
                 || Notification.CATEGORY_SYSTEM.equals(cat)
                 || Notification.CATEGORY_STATUS.equals(cat)) return;
 
-        if (Prefs.excluded(c).contains(pkg)) return;
-        if (inQuietHours(c)) return;
+        if (Prefs.excluded(c).contains(pkg)) { Journal.add(c, appLabel(pkg), "", "appli exclue dans « Choisir les applis lues »"); return; }
+        if (inQuietHours(c)) { Journal.add(c, appLabel(pkg), "", "heures calmes"); return; }
 
         if (Prefs.onlyScreenOff(c)) {
             PowerManager pm = (PowerManager) getSystemService(Context.POWER_SERVICE);
-            if (pm != null && pm.isInteractive()) return;
+            if (pm != null && pm.isInteractive()) { Journal.add(c, appLabel(pkg), "", "écran allumé (réglage « seulement écran éteint »)"); return; }
         }
 
         AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         int mode = am.getMode();
         if (mode == AudioManager.MODE_IN_CALL
                 || mode == AudioManager.MODE_IN_COMMUNICATION
-                || mode == AudioManager.MODE_RINGTONE) return; // pas pendant un appel
+                || mode == AudioManager.MODE_RINGTONE) { Journal.add(c, appLabel(pkg), "", "appel en cours"); return; }
 
         if (Prefs.onlyGlasses(c) && !Util.glassesActive(c)) return;
 
@@ -221,7 +221,7 @@ public class NotifService extends NotificationListenerService {
         int kind = kindOf(pkg, n.category, e);
 
         // 1. Filtres de l'utilisateur
-        if (Rules.blocked(c, app, pkg, ct, cx)) return;
+        if (Rules.blocked(c, app, pkg, ct, cx)) { Journal.add(c, app, ct, "bloquée par un de tes filtres"); return; }
 
         // 2. Mises a jour d'une meme notif (agenda, minuteurs...): lues une seule fois.
         //    Seules les conversations (WhatsApp, SMS...) sont relues quand un nouveau message arrive.
@@ -229,7 +229,7 @@ public class NotifService extends NotificationListenerService {
         final boolean custom = !AppCfg.rules(c, pkg).isEmpty();
         synchronized (seen) {
             String prev = seen.get(sbn.getKey());
-            if (prev != null && ((kind != MSG && !custom) || prev.equals(sig))) return;
+            if (prev != null && ((kind != MSG && !custom) || prev.equals(sig))) { Journal.add(c, app, ct, "déjà lue (même notification mise à jour)"); return; }
             if (seen.size() > 300) seen.clear();
             seen.put(sbn.getKey(), sig);
         }
@@ -239,26 +239,26 @@ public class NotifService extends NotificationListenerService {
             String tk = pkg + "|" + ct;
             synchronized (recentTitles) {
                 Long last = recentTitles.get(tk);
-                if (last != null && now - last < 30 * 60 * 1000L) return;
+                if (last != null && now - last < 30 * 60 * 1000L) { Journal.add(c, app, ct, "même titre déjà lu il y a moins de 30 min"); return; }
                 if (recentTitles.size() > 300) recentTitles.clear();
                 recentTitles.put(tk, now);
             }
         }
 
         String say = compose(c, app, clean(title), clean(text));
-        if (say.isEmpty()) return;
+        if (say.isEmpty()) { Journal.add(c, app, ct, "notification vide (pas de titre ni de texte)"); return; }
 
         int max = Prefs.maxChars(c);
         if (say.length() > max) say = say.substring(0, max);
 
-        if (isDuplicate(pkg + "|" + title + "|" + text)) return;
+        if (isDuplicate(pkg + "|" + title + "|" + text)) { Journal.add(c, app, ct, "doublon (même texte il y a moins de 20 s)"); return; }
 
         Rules.log(c, app, ct, cx);
         Item it = new Item(app, ct, cx, say, kind);
         String matchText = cx;
         if (custom && Prayer.isMawaqit(pkg, app) && Prayer.isReminder(ct, cx)) matchText = cx + " " + Prayer.REM;
         final AppCfg cfg = AppCfg.find(c, pkg, ct, matchText);
-        if (cfg != null && cfg.ignore) return;
+        if (cfg != null && cfg.ignore) { Journal.add(c, app, ct, "règle « ne rien lire » de cette appli"); return; }
         if (cfg != null && !cfg.empty() && cfg.phrase.trim().equals(Prayer.MARK)) {
             speakPrayer(c, ct, cx);
             return;
@@ -296,7 +296,7 @@ public class NotifService extends NotificationListenerService {
                     final String k = cls == null ? "NORMAL" : cls;
                     handler.post(new Runnable() {
                         @Override public void run() {
-                            if (k.equals("PUB")) return;
+                            if (k.equals("PUB") && !it.pkg.toLowerCase().contains("mail")) { Journal.add(NotifService.this, it.app, it.title, "classée pub par la priorité intelligente"); return; }
                             if (k.equals("URGENT")) {
                                 speakOne(it, true);
                                 return;

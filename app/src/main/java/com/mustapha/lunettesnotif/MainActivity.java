@@ -314,6 +314,14 @@ public class MainActivity extends Activity {
             }
         }));
 
+        root.addView(button("🔍 Notifs ignorées : voir pourquoi", new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                Intent i = new Intent(MainActivity.this, HistoryActivity.class);
+                i.putExtra("drops", true);
+                startActivity(i);
+            }
+        }));
+
         // --- Heures calmes ---
         root.addView(label("Heures calmes", true));
         root.addView(toggle("Ne rien lire pendant cette plage", Prefs.quiet(c), "quiet"));
