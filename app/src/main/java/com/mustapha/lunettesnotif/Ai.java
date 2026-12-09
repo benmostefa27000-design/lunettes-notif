@@ -22,7 +22,75 @@ final class Ai {
     private Ai() {}
 
     static boolean available(Context c) {
-        return !Prefs.groqKey(c).isEmpty() || !Prefs.geminiKey(c).isEmpty();
+        if (!Prefs.groqKey(c).isEmpty() || !Prefs.geminiKey(c).isEmpty()) return true;
+        for (String[] p : EXTRA) if (!Prefs.sp(c).getString(p[1], "").trim().isEmpty()) return true;
+        return false;
+    }
+
+    /** IA gratuites de secours compatibles OpenAI: nom, cle (prefs), adresse, modele par defaut. */
+    static final String[][] EXTRA = {
+        {"Mistral", "mistralKey", "https://api.mistral.ai/v1", "mistral-small-latest"},
+        {"Cerebras", "cerebrasKey", "https://api.cerebras.ai/v1", "llama3.1-8b"},
+        {"OpenRouter", "openrouterKey", "https://openrouter.ai/api/v1", "meta-llama/llama-3.3-70b-instruct:free"},
+    };
+
+    private static final java.util.Map<String, String> goodModel = new java.util.HashMap<>();
+
+    private static String oaOnce(String base, String key, String model, String prompt) throws Exception {
+        JSONObject body = new JSONObject();
+        body.put("model", model);
+        body.put("messages", new JSONArray().put(new JSONObject().put("role", "user").put("content", prompt)));
+        body.put("max_tokens", 120);
+        body.put("temperature", 0.3);
+        String res = post(base + "/chat/completions", "Authorization", "Bearer " + key, body.toString());
+        return new JSONObject(res).getJSONArray("choices").getJSONObject(0)
+                .getJSONObject("message").getString("content");
+    }
+
+    private static String oa(String name, String base, String key, String defModel, String prompt) throws Exception {
+        String model = goodModel.containsKey(name) ? goodModel.get(name) : defModel;
+        try {
+            String r = oaOnce(base, key, model, prompt);
+            goodModel.put(name, model);
+            return r;
+        } catch (IOException e) {
+            String m = e.getMessage() == null ? "" : e.getMessage();
+            if (!m.contains("HTTP 404") && !m.contains("HTTP 400") && !m.contains("model")) throw e;
+            String alt = pickOaModel(base, key, model, name.equals("OpenRouter"));
+            if (alt == null) throw e;
+            String r = oaOnce(base, key, alt, prompt);
+            goodModel.put(name, alt);
+            return r;
+        }
+    }
+
+    private static String pickOaModel(String base, String key, String not, boolean freeOnly) throws Exception {
+        HttpURLConnection con = (HttpURLConnection) new URL(base + "/models").openConnection();
+        String res;
+        try {
+            con.setConnectTimeout(5000);
+            con.setReadTimeout(8000);
+            con.setRequestProperty("Authorization", "Bearer " + key);
+            if (con.getResponseCode() >= 400) return null;
+            res = read(con.getInputStream());
+        } finally {
+            con.disconnect();
+        }
+        JSONArray data = new JSONObject(res).getJSONArray("data");
+        List<String> ids = new ArrayList<>();
+        for (int i = 0; i < data.length(); i++) {
+            String id = data.getJSONObject(i).optString("id", "");
+            String low = id.toLowerCase(Locale.ROOT);
+            if (id.isEmpty() || id.equals(not)) continue;
+            if (freeOnly && !low.endsWith(":free")) continue;
+            if (low.contains("embed") || low.contains("whisper") || low.contains("tts") || low.contains("guard")
+                    || low.contains("vision") || low.contains("moderation") || low.contains("ocr")
+                    || low.contains("code") || low.contains("image")) continue;
+            ids.add(id);
+        }
+        String[] prefer = {"small", "instruct", "8b", "llama", "mini", "flash", "70b"};
+        for (String k : prefer) for (String id : ids) if (id.toLowerCase(Locale.ROOT).contains(k)) return id;
+        return ids.isEmpty() ? null : ids.get(0);
     }
 
     /** Resume d'une notification, ou null (les raisons de l'echec sont ajoutees a err). */
@@ -138,6 +206,16 @@ final class Ai {
                 out = gemini(mk, Prefs.geminiModel(c), prompt);
             } catch (Exception e) {
                 err.append("Gemini : ").append(e.getMessage()).append("\n");
+            }
+        }
+        for (String[] p : EXTRA) {
+            if (out != null && !out.trim().isEmpty()) break;
+            String k = Prefs.sp(c).getString(p[1], "").trim();
+            if (k.isEmpty()) continue;
+            try {
+                out = oa(p[0], p[2], k, p[3], prompt);
+            } catch (Exception e) {
+                err.append(p[0]).append(" : ").append(e.getMessage()).append("\n");
             }
         }
         if (out == null) return null;

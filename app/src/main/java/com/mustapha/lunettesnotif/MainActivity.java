@@ -287,6 +287,13 @@ public class MainActivity extends Activity {
         root.addView(textBox("groqKey", Prefs.sp(c).getString("groqKey", ""), "gsk_...", true));
         root.addView(label("Clé API Gemini (aistudio.google.com) :", false));
         root.addView(textBox("geminiKey", Prefs.sp(c).getString("geminiKey", ""), "AIza...", true));
+        root.addView(label("Autres IA gratuites (secours si Groq et Gemini sont pleins) :", false));
+        root.addView(label("Clé Mistral (console.mistral.ai) :", false));
+        root.addView(textBox("mistralKey", Prefs.sp(c).getString("mistralKey", ""), "clé Mistral", true));
+        root.addView(label("Clé Cerebras (cloud.cerebras.ai) :", false));
+        root.addView(textBox("cerebrasKey", Prefs.sp(c).getString("cerebrasKey", ""), "csk-...", true));
+        root.addView(label("Clé OpenRouter (openrouter.ai/keys) :", false));
+        root.addView(textBox("openrouterKey", Prefs.sp(c).getString("openrouterKey", ""), "sk-or-...", true));
         root.addView(label("Modèles (à changer seulement si le test échoue) :", false));
         root.addView(textBox("groqModel", Prefs.sp(c).getString("groqModel", ""), Prefs.groqModel(c), false));
         root.addView(textBox("geminiModel", Prefs.sp(c).getString("geminiModel", ""), Prefs.geminiModel(c), false));
