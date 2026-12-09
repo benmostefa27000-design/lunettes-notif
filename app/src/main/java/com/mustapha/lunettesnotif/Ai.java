@@ -148,6 +148,10 @@ final class Ai {
 
     /** Voix Gemini (plus naturelle): renvoie un fichier WAV (24 kHz mono) ou null. */
     static byte[] geminiVoice(Context c, String text) {
+        if (Prefs.sp(c).getBoolean("googleFirst", false)) {
+            byte[] g0 = googleVoice(text);
+            if (g0 != null) { lastTtsError = ""; return g0; }
+        }
         String custom = Prefs.sp(c).getString("geminiTtsModel", "").trim();
         String[] models = custom.isEmpty()
                 ? new String[]{"gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts", "gemini-2.5-flash-preview-tts"}

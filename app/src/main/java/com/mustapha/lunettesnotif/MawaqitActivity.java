@@ -138,6 +138,44 @@ public class MawaqitActivity extends Activity {
         });
         root.addView(demo);
 
+        Button gtest = new Button(this);
+        gtest.setText("Tester la voix Google seule (rapide)");
+        gtest.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (demoSpeaker == null) demoSpeaker = new Speaker(MawaqitActivity.this, true);
+                Toast.makeText(MawaqitActivity.this, "Génération…", Toast.LENGTH_SHORT).show();
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        final String p = new String[]{"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"}[new java.util.Random().nextInt(5)];
+                        String sentence = Prefs.ai(MawaqitActivity.this) && Ai.available(MawaqitActivity.this)
+                                ? Ai.prayerSentence(MawaqitActivity.this, p, "dans 10 minutes") : null;
+                        if (sentence == null) sentence = Prayer.reminder(p, "dans 10 minutes");
+                        long t0 = System.currentTimeMillis();
+                        final byte[] g = Ai.googleVoice(sentence);
+                        final long ms = System.currentTimeMillis() - t0;
+                        final String s = sentence;
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                Toast.makeText(MawaqitActivity.this, g != null ? "Voix Google ✅ en " + (ms / 1000.0) + " s" : "Voix Google ❌", Toast.LENGTH_LONG).show();
+                                if (g != null) demoSpeaker.speakWav(g); else demoSpeaker.speak(s);
+                            }
+                        });
+                    }
+                }).start();
+            }
+        });
+        root.addView(gtest);
+
+        final android.widget.Switch gfirst = new android.widget.Switch(this);
+        gfirst.setText("Voix Google en priorité (sinon Gemini d'abord)");
+        gfirst.setChecked(Prefs.sp(this).getBoolean("googleFirst", false));
+        gfirst.setOnCheckedChangeListener(new android.widget.CompoundButton.OnCheckedChangeListener() {
+            @Override public void onCheckedChanged(android.widget.CompoundButton b, boolean on) {
+                Prefs.sp(MawaqitActivity.this).edit().putBoolean("googleFirst", on).apply();
+            }
+        });
+        root.addView(gfirst);
+
         Button save = new Button(this);
         save.setText("1. Enregistrer");
         save.setOnClickListener(new View.OnClickListener() {
