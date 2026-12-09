@@ -128,7 +128,7 @@ public class MawaqitActivity extends Activity {
                         runOnUiThread(new Runnable() {
                             @Override public void run() {
                                 Toast.makeText(MawaqitActivity.this, "Phrase IA : " + (aiOk ? "✅" : "❌ (phrase de secours)")
-                                        + "\nVoix Gemini : " + (w != null ? "✅" : "❌ " + err), Toast.LENGTH_LONG).show();
+                                        + "\nVoix IA : " + (w != null ? (err.isEmpty() ? "✅" : "✅ (voix de secours)") : "❌ " + err), Toast.LENGTH_LONG).show();
                                 if (w != null) demoSpeaker.speakWav(w); else demoSpeaker.speak(s);
                             }
                         });

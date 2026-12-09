@@ -158,10 +158,44 @@ final class Ai {
             w = geminiVoiceModel(c, text, m);
             if (w != null) return w;
             err = lastTtsError;
-            if (err.contains("clé")) break;
+            if (err.contains("clé") || err.contains("429")) break; // quota: inutile d'insister
         }
+        byte[] g = googleVoice(text);
+        if (g != null) { lastTtsError = err.isEmpty() ? "" : "Gemini: quota atteint"; return g; }
         lastTtsError = err;
         return null;
+    }
+
+    /** Voix de secours gratuite (Google Traduction), sans clé. Renvoie du MP3 ou null. */
+    static byte[] googleVoice(String text) {
+        try {
+            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+            String rest = text.trim();
+            while (!rest.isEmpty()) {
+                String part = rest;
+                if (part.length() > 180) {
+                    int cut = Math.max(part.lastIndexOf(". ", 180), Math.max(part.lastIndexOf(", ", 180), part.lastIndexOf(' ', 180)));
+                    part = rest.substring(0, cut > 40 ? cut + 1 : 180);
+                }
+                rest = rest.substring(part.length()).trim();
+                java.net.HttpURLConnection con = (java.net.HttpURLConnection) new java.net.URL(
+                        "https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=fr&q="
+                                + java.net.URLEncoder.encode(part.trim(), "UTF-8")).openConnection();
+                con.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android 14) AppleWebKit/537.36 Chrome/120 Mobile Safari/537.36");
+                con.setConnectTimeout(8000);
+                con.setReadTimeout(15000);
+                if (con.getResponseCode() != 200) return null;
+                java.io.InputStream in = con.getInputStream();
+                byte[] buf = new byte[8192];
+                int n;
+                while ((n = in.read(buf)) > 0) out.write(buf, 0, n);
+                in.close();
+            }
+            byte[] r = out.toByteArray();
+            return r.length < 1500 ? null : r;
+        } catch (Throwable t) {
+            return null;
+        }
     }
 
     private static byte[] geminiVoiceModel(Context c, String text, String model) {
