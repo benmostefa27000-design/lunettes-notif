@@ -107,12 +107,33 @@ public class MawaqitActivity extends Activity {
         root.addView(test);
 
         Button demo = new Button(this);
-        demo.setText("Écouter un rappel (test, dans les lunettes)");
+        demo.setText("Écouter un rappel (phrase IA + voix Gemini)");
         demo.setOnClickListener(new View.OnClickListener() {
             @Override public void onClick(View v) {
                 if (demoSpeaker == null) demoSpeaker = new Speaker(MawaqitActivity.this, true);
-                String[] ps = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
-                demoSpeaker.speak(Prayer.reminder(ps[new java.util.Random().nextInt(5)], "dans 10 minutes"));
+                Toast.makeText(MawaqitActivity.this, "Génération par l'IA…", Toast.LENGTH_SHORT).show();
+                final String[] ps = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
+                final String p = ps[new java.util.Random().nextInt(5)];
+                new Thread(new Runnable() {
+                    @Override public void run() {
+                        String sentence = Prefs.ai(MawaqitActivity.this) && Ai.available(MawaqitActivity.this)
+                                ? Ai.prayerSentence(MawaqitActivity.this, p, "dans 10 minutes") : null;
+                        final boolean aiOk = sentence != null;
+                        if (sentence == null) sentence = Prayer.reminder(p, "dans 10 minutes");
+                        byte[] wav = Prefs.sp(MawaqitActivity.this).getBoolean("geminiVoice", true)
+                                ? Ai.geminiVoice(MawaqitActivity.this, sentence) : null;
+                        final byte[] w = wav;
+                        final String s = sentence;
+                        final String err = Ai.lastTtsError;
+                        runOnUiThread(new Runnable() {
+                            @Override public void run() {
+                                Toast.makeText(MawaqitActivity.this, "Phrase IA : " + (aiOk ? "✅" : "❌ (phrase de secours)")
+                                        + "\nVoix Gemini : " + (w != null ? "✅" : "❌ " + err), Toast.LENGTH_LONG).show();
+                                if (w != null) demoSpeaker.speakWav(w); else demoSpeaker.speak(s);
+                            }
+                        });
+                    }
+                }).start();
             }
         });
         root.addView(demo);

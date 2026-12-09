@@ -76,10 +76,13 @@ final class Ai {
         return r.isEmpty() || r.length() > 260 ? null : r;
     }
 
+    static volatile String lastTtsError = "";
+
     /** Voix Gemini (plus naturelle): renvoie un fichier WAV (24 kHz mono) ou null. */
     static byte[] geminiVoice(Context c, String text) {
+        lastTtsError = "";
         String key = Prefs.geminiKey(c);
-        if (key.isEmpty()) return null;
+        if (key.isEmpty()) { lastTtsError = "pas de clé Gemini"; return null; }
         String model = Prefs.sp(c).getString("geminiTtsModel", "").trim();
         if (model.isEmpty()) model = "gemini-2.5-flash-preview-tts";
         String voice = Prefs.sp(c).getString("geminiVoiceName", "").trim();
@@ -97,13 +100,15 @@ final class Ai {
             JSONObject part = new JSONObject(res).getJSONArray("candidates").getJSONObject(0)
                     .getJSONObject("content").getJSONArray("parts").getJSONObject(0);
             byte[] pcm = android.util.Base64.decode(part.getJSONObject("inlineData").getString("data"), android.util.Base64.DEFAULT);
-            if (pcm.length < 2000) return null;
+            if (pcm.length < 2000) { lastTtsError = "audio vide"; return null; }
             int rate = 24000;
             String mime = part.getJSONObject("inlineData").optString("mimeType", "");
             int i = mime.indexOf("rate=");
             if (i >= 0) { try { rate = Integer.parseInt(mime.substring(i + 5).replaceAll("[^0-9].*", "")); } catch (Throwable ignored) {} }
             return wav(pcm, rate);
         } catch (Throwable t) {
+            String m = String.valueOf(t.getMessage());
+            lastTtsError = m.length() > 140 ? m.substring(0, 140) : m;
             return null;
         }
     }
