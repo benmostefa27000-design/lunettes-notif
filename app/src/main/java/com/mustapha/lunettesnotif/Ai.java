@@ -148,11 +148,26 @@ final class Ai {
 
     /** Voix Gemini (plus naturelle): renvoie un fichier WAV (24 kHz mono) ou null. */
     static byte[] geminiVoice(Context c, String text) {
+        String custom = Prefs.sp(c).getString("geminiTtsModel", "").trim();
+        String[] models = custom.isEmpty()
+                ? new String[]{"gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts", "gemini-2.5-flash-preview-tts"}
+                : new String[]{custom, "gemini-2.5-flash-preview-tts", "gemini-2.5-pro-preview-tts"};
+        byte[] w = null;
+        String err = "";
+        for (String m : models) {
+            w = geminiVoiceModel(c, text, m);
+            if (w != null) return w;
+            err = lastTtsError;
+            if (err.contains("clé")) break;
+        }
+        lastTtsError = err;
+        return null;
+    }
+
+    private static byte[] geminiVoiceModel(Context c, String text, String model) {
         lastTtsError = "";
         String key = Prefs.geminiKey(c);
         if (key.isEmpty()) { lastTtsError = "pas de clé Gemini"; return null; }
-        String model = Prefs.sp(c).getString("geminiTtsModel", "").trim();
-        if (model.isEmpty()) model = "gemini-2.5-flash-preview-tts";
         String voice = Prefs.sp(c).getString("geminiVoiceName", "").trim();
         if (voice.isEmpty()) voice = "Kore";
         try {
