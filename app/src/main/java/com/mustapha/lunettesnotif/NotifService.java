@@ -203,14 +203,15 @@ public class NotifService extends NotificationListenerService {
         // 2. Mises a jour d'une meme notif (agenda, minuteurs...): lues une seule fois.
         //    Seules les conversations (WhatsApp, SMS...) sont relues quand un nouveau message arrive.
         String sig = ct + "|" + cx;
+        final boolean custom = !AppCfg.rules(c, pkg).isEmpty();
         synchronized (seen) {
             String prev = seen.get(sbn.getKey());
-            if (prev != null && (kind != MSG || prev.equals(sig))) return;
+            if (prev != null && ((kind != MSG && !custom) || prev.equals(sig))) return;
             if (seen.size() > 300) seen.clear();
             seen.put(sbn.getKey(), sig);
         }
         // 3. Meme appli + meme titre deja lu il y a moins de 30 min (hors conversations)
-        if (kind != MSG) {
+        if (kind != MSG && !custom) {
             long now = System.currentTimeMillis();
             String tk = pkg + "|" + ct;
             synchronized (recentTitles) {
@@ -231,7 +232,9 @@ public class NotifService extends NotificationListenerService {
 
         Rules.log(c, app, ct, cx);
         Item it = new Item(app, ct, cx, say, kind);
-        final AppCfg cfg = AppCfg.find(c, pkg, ct, cx);
+        String matchText = cx;
+        if (custom && Prayer.isMawaqit(pkg, app) && Prayer.isReminder(ct, cx)) matchText = cx + " " + Prayer.REM;
+        final AppCfg cfg = AppCfg.find(c, pkg, ct, matchText);
         if (cfg != null && cfg.ignore) return;
         if (cfg != null && !cfg.empty()) {
             String ph = cfg.expand(app, ct, cx);

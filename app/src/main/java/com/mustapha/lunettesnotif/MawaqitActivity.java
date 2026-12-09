@@ -21,7 +21,7 @@ import java.util.List;
 
 /** Reglage ultra simple de Mawaqit: que faire au rappel, que faire a l'heure de la priere. */
 public class MawaqitActivity extends Activity {
-    static final String REMINDER_WORDS = "min,mn,dans,avant,before,minute";
+    static final String REMINDER_WORDS = Prayer.REM;
     private static final int ADHAN = 0, READ = 1, NOTHING = 2, MOTIV = 3;
 
     private String pkg;

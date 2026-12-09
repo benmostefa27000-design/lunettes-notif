@@ -25,6 +25,7 @@ final class AppCfg {
         AppCfg r = new AppCfg();
         r.match = o.optString("m", ""); r.phrase = o.optString("p", ""); r.sound = o.optString("s", "");
         r.real = o.optBoolean("r", false); r.ignore = o.optBoolean("i", false);
+        if (r.match.equals("min,mn,dans,avant,before,minute")) r.match = Prayer.REM; // ancien reglage Mawaqit
         return r;
     }
 
@@ -64,6 +65,7 @@ final class AppCfg {
     boolean matches(String title, String text) {
         String m = match.trim();
         if (m.isEmpty()) return true;
+        if (m.equals(Prayer.REM)) return text.contains(Prayer.REM);
         String hay = (title + " " + text).toLowerCase();
         for (String k : m.toLowerCase().split(",")) {
             k = k.trim();

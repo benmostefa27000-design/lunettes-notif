@@ -11,6 +11,7 @@ final class Prayer {
     private Prayer() {}
 
     static final String MARK = "@mawaqit";
+    static final String REM = "[rappel]";
     private static final Random RND = new Random();
 
     private static final String[][] PHRASES = {
@@ -56,6 +57,39 @@ final class Prayer {
         if (s.contains("maghrib") || s.contains("maghreb") || s.contains("magrib") || s.contains("مغرب")) return 3;
         if (s.contains("isha") || s.contains("ichaa") || s.contains("icha") || s.contains("عشاء")) return 4;
         return -1;
+    }
+
+    private static final java.util.Map<Integer, Long> LAST = new java.util.HashMap<>();
+
+    static boolean isMawaqit(String pkg, String app) {
+        String s = ((pkg == null ? "" : pkg) + " " + (app == null ? "" : app)).toLowerCase(Locale.ROOT);
+        return s.contains("mawaqit") || s.contains("mawaquit");
+    }
+
+    /**
+     * Rappel avant la priere ou notification de l'heure ? Sans dependre du texte exact:
+     * 1) un delai en minutes dans le texte = rappel; 2) une heure dans le texte (12:45) encore a venir = rappel,
+     * deja arrivee = heure de la priere; 3) sinon: premiere notification de cette priere = rappel, la suivante = heure.
+     */
+    static synchronized boolean isReminder(String title, String text) {
+        String hay = (title == null ? "" : title) + " " + (text == null ? "" : text);
+        String n = norm(hay);
+        long now = System.currentTimeMillis();
+        int p = which(hay);
+        Long prev = LAST.get(p);
+        LAST.put(p, now);
+        if (Pattern.compile("\\d{1,3}\\s*(min|mn|minute)").matcher(n).find()) return true;
+        Matcher tm = Pattern.compile("(\\d{1,2})\\s*[:h]\\s*(\\d{2})").matcher(n);
+        if (tm.find()) {
+            java.util.Calendar c = java.util.Calendar.getInstance();
+            int cur = c.get(java.util.Calendar.HOUR_OF_DAY) * 60 + c.get(java.util.Calendar.MINUTE);
+            int target = Integer.parseInt(tm.group(1)) * 60 + Integer.parseInt(tm.group(2));
+            int diff = target - cur;
+            if (diff < -720) diff += 1440;
+            if (diff > 2) return true;
+            if (diff >= -30) return false;
+        }
+        return prev == null || now - prev > 25 * 60000L;
     }
 
     static String reminder(String title, String text) {
