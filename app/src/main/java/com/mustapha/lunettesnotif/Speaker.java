@@ -438,7 +438,7 @@ final class Speaker {
             if (pending == 0) main.post(new Runnable() { @Override public void run() { requestFocus(); } });
             pending++;
         }
-        String id = "g" + (counter++);
+        String id = (wav.length > 4 && wav[0] == 'R' ? "g" : "m") + (counter++);
         try {
             java.io.FileOutputStream o = new java.io.FileOutputStream(fileFor(id));
             o.write(wav);
@@ -501,6 +501,12 @@ final class Speaker {
                 @Override public boolean onError(android.media.MediaPlayer m, int w, int e) { done.run(); return true; }
             });
             mp.prepare();
+            if (id.startsWith("m") && android.os.Build.VERSION.SDK_INT >= 23) {
+                try {
+                    float sp = ctx.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getInt("googleSpeed", 130) / 100f;
+                    mp.setPlaybackParams(mp.getPlaybackParams().setSpeed(sp));
+                } catch (Throwable ignored) { }
+            }
             mp.start();
         } catch (Throwable t) {
             f.delete();

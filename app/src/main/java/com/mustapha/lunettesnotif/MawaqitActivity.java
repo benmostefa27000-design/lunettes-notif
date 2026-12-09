@@ -176,6 +176,24 @@ public class MawaqitActivity extends Activity {
         });
         root.addView(gfirst);
 
+        final TextView spLabel = new TextView(this);
+        final int cur = Prefs.sp(this).getInt("googleSpeed", 130);
+        spLabel.setText("Vitesse de la voix Google : " + cur + " %");
+        spLabel.setTextColor(0xFFB8C0E0);
+        root.addView(spLabel);
+        android.widget.SeekBar spBar = new android.widget.SeekBar(this);
+        spBar.setMax(80); // 100 % .. 180 %
+        spBar.setProgress(cur - 100);
+        spBar.setOnSeekBarChangeListener(new android.widget.SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(android.widget.SeekBar b, int p, boolean u) {
+                spLabel.setText("Vitesse de la voix Google : " + (100 + p) + " %");
+                Prefs.sp(MawaqitActivity.this).edit().putInt("googleSpeed", 100 + p).apply();
+            }
+            @Override public void onStartTrackingTouch(android.widget.SeekBar b) { }
+            @Override public void onStopTrackingTouch(android.widget.SeekBar b) { }
+        });
+        root.addView(spBar);
+
         Button save = new Button(this);
         save.setText("1. Enregistrer");
         save.setOnClickListener(new View.OnClickListener() {
