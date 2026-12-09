@@ -296,7 +296,7 @@ public class NotifService extends NotificationListenerService {
                     final String k = cls == null ? "NORMAL" : cls;
                     handler.post(new Runnable() {
                         @Override public void run() {
-                            if (k.equals("PUB") && !it.pkg.toLowerCase().contains("mail")) { Journal.add(NotifService.this, it.app, it.title, "classée pub par la priorité intelligente"); return; }
+                            if (k.equals("PUB") && !it.app.toLowerCase().contains("mail")) { Journal.add(NotifService.this, it.app, it.title, "classée pub par la priorité intelligente"); return; }
                             if (k.equals("URGENT")) {
                                 speakOne(it, true);
                                 return;
