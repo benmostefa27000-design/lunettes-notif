@@ -163,8 +163,13 @@ final class Ai {
                     .put("responseModalities", new JSONArray().put("AUDIO"))
                     .put("speechConfig", new JSONObject().put("voiceConfig", new JSONObject()
                             .put("prebuiltVoiceConfig", new JSONObject().put("voiceName", voice)))));
-            String res = post("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
-                    "x-goog-api-key", key, body.toString(), 25000);
+            String url = "https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent";
+            String res;
+            try {
+                res = post(url, "x-goog-api-key", key, body.toString(), 40000);
+            } catch (java.net.SocketTimeoutException te) {
+                res = post(url, "x-goog-api-key", key, body.toString(), 40000); // 2e essai
+            }
             JSONObject part = new JSONObject(res).getJSONArray("candidates").getJSONObject(0)
                     .getJSONObject("content").getJSONArray("parts").getJSONObject(0);
             byte[] pcm = android.util.Base64.decode(part.getJSONObject("inlineData").getString("data"), android.util.Base64.DEFAULT);
