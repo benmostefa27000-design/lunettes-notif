@@ -92,6 +92,20 @@ final class Prayer {
         return prev == null || now - prev > 25 * 60000L;
     }
 
+    static String name(String title, String text) {
+        int p = which((title == null ? "" : title) + " " + (text == null ? "" : text));
+        return p < 0 ? "du moment" : new String[]{"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"}[p];
+    }
+
+    static String when(String title, String text) {
+        Matcher m = Pattern.compile("(\\d{1,3})\\s*(min|mn|minute)").matcher(norm((title == null ? "" : title) + " " + (text == null ? "" : text)));
+        if (m.find()) {
+            int n = Integer.parseInt(m.group(1));
+            return "dans " + n + (n > 1 ? " minutes" : " minute");
+        }
+        return "bientôt";
+    }
+
     static String reminder(String title, String text) {
         String hay = (title == null ? "" : title) + " " + (text == null ? "" : text);
         String t = "bientôt";

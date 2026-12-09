@@ -282,6 +282,7 @@ public class MainActivity extends Activity {
         root.addView(toggle("Résumer les messages longs avec l'IA", Prefs.ai(c), "ai"));
         root.addView(toggle("Rappel auto des rendez-vous (10 min avant)", Prefs.agendaRemind(c), "agendaRemind"));
         root.addView(toggle("Priorité intelligente (urgent lu tout de suite, pubs ignorées)", Prefs.priority(c), "priority"));
+        root.addView(toggle("Voix Gemini (plus naturelle) pour les rappels de prière", Prefs.sp(c).getBoolean("geminiVoice", true), "geminiVoice"));
         root.addView(label("Clé API Groq (console.groq.com) :", false));
         root.addView(textBox("groqKey", Prefs.sp(c).getString("groqKey", ""), "gsk_...", true));
         root.addView(label("Clé API Gemini (aistudio.google.com) :", false));

@@ -432,6 +432,24 @@ final class Speaker {
         }
     }
 
+    /** Joue un WAV deja pret (voix Gemini) avec la meme file / les memes arrets que la voix normale. */
+    void speakWav(final byte[] wav) {
+        synchronized (this) {
+            if (pending == 0) main.post(new Runnable() { @Override public void run() { requestFocus(); } });
+            pending++;
+        }
+        String id = "g" + (counter++);
+        try {
+            java.io.FileOutputStream o = new java.io.FileOutputStream(fileFor(id));
+            o.write(wav);
+            o.close();
+        } catch (Throwable t) {
+            finished();
+            return;
+        }
+        queuePlay(id);
+    }
+
     // ---- lecture dirigee vers les lunettes ----
     private final Set<String> fileIds = new java.util.HashSet<>();
     private final java.util.ArrayDeque<String> playQ = new java.util.ArrayDeque<>();

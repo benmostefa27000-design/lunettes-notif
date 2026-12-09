@@ -64,6 +64,59 @@ final class Ai {
         return "NORMAL";
     }
 
+    /** Phrase de rappel de priere ecrite par l'IA (humaine, differente a chaque fois), ou null. */
+    static String prayerSentence(Context c, String prayer, String when) {
+        String prompt = "Je porte des lunettes connectées et tu me rappelles à voix haute que la prière "
+                + prayer + " arrive " + when + ". Écris UNE seule phrase en français, chaleureuse, humaine et motivante, "
+                + "comme un ami proche qui m'encourage (25 mots maximum). Mentionne le nom de la prière et le délai. "
+                + "Varie le style, pas de formule toute faite, pas de guillemets, pas d'emoji, aucune introduction.";
+        String r = run(c, prompt, new StringBuilder());
+        if (r == null) return null;
+        r = r.trim().replace("\"", "");
+        return r.isEmpty() || r.length() > 260 ? null : r;
+    }
+
+    /** Voix Gemini (plus naturelle): renvoie un fichier WAV (24 kHz mono) ou null. */
+    static byte[] geminiVoice(Context c, String text) {
+        String key = Prefs.geminiKey(c);
+        if (key.isEmpty()) return null;
+        String model = Prefs.sp(c).getString("geminiTtsModel", "").trim();
+        if (model.isEmpty()) model = "gemini-2.5-flash-preview-tts";
+        String voice = Prefs.sp(c).getString("geminiVoiceName", "").trim();
+        if (voice.isEmpty()) voice = "Kore";
+        try {
+            JSONObject body = new JSONObject();
+            body.put("contents", new JSONArray().put(new JSONObject().put("parts",
+                    new JSONArray().put(new JSONObject().put("text", "Dis ceci avec chaleur et naturel, en français : " + text)))));
+            body.put("generationConfig", new JSONObject()
+                    .put("responseModalities", new JSONArray().put("AUDIO"))
+                    .put("speechConfig", new JSONObject().put("voiceConfig", new JSONObject()
+                            .put("prebuiltVoiceConfig", new JSONObject().put("voiceName", voice)))));
+            String res = post("https://generativelanguage.googleapis.com/v1beta/models/" + model + ":generateContent",
+                    "x-goog-api-key", key, body.toString(), 25000);
+            JSONObject part = new JSONObject(res).getJSONArray("candidates").getJSONObject(0)
+                    .getJSONObject("content").getJSONArray("parts").getJSONObject(0);
+            byte[] pcm = android.util.Base64.decode(part.getJSONObject("inlineData").getString("data"), android.util.Base64.DEFAULT);
+            if (pcm.length < 2000) return null;
+            int rate = 24000;
+            String mime = part.getJSONObject("inlineData").optString("mimeType", "");
+            int i = mime.indexOf("rate=");
+            if (i >= 0) { try { rate = Integer.parseInt(mime.substring(i + 5).replaceAll("[^0-9].*", "")); } catch (Throwable ignored) {} }
+            return wav(pcm, rate);
+        } catch (Throwable t) {
+            return null;
+        }
+    }
+
+    private static byte[] wav(byte[] pcm, int rate) {
+        int n = pcm.length;
+        java.nio.ByteBuffer b = java.nio.ByteBuffer.allocate(44 + n).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+        b.put("RIFF".getBytes()).putInt(36 + n).put("WAVE".getBytes()).put("fmt ".getBytes())
+                .putInt(16).putShort((short) 1).putShort((short) 1).putInt(rate).putInt(rate * 2)
+                .putShort((short) 2).putShort((short) 16).put("data".getBytes()).putInt(n).put(pcm);
+        return b.array();
+    }
+
     private static String run(Context c, String prompt, StringBuilder err) {
         String out = null;
         String gk = Prefs.groqKey(c);
@@ -153,7 +206,7 @@ final class Ai {
         String res;
         try {
             con.setConnectTimeout(5000);
-            con.setReadTimeout(8000);
+            con.setReadTimeout(readMs);
             con.setRequestProperty("Authorization", "Bearer " + key);
             if (con.getResponseCode() >= 400) return null;
             res = read(con.getInputStream());
@@ -191,6 +244,10 @@ final class Ai {
     }
 
     private static String post(String url, String hName, String hValue, String json) throws IOException {
+        return post(url, hName, hValue, json, 8000);
+    }
+
+    private static String post(String url, String hName, String hValue, String json, int readMs) throws IOException {
         HttpURLConnection con = (HttpURLConnection) new URL(url).openConnection();
         try {
             con.setConnectTimeout(5000);

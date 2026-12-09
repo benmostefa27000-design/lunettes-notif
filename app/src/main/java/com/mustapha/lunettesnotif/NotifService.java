@@ -29,6 +29,29 @@ public class NotifService extends NotificationListenerService {
     private static final long QUIET_MS = 4000;  // on attend 4 s sans nouvelle notif avant de lire
     private static final long MAX_MS = 15000;   // ...mais jamais plus de 15 s au total
 
+    /** Rappel de priere: phrase ecrite par l'IA + voix Gemini, avec repli sur les phrases et la voix du telephone. */
+    private void speakPrayer(final Context c, final String title, final String text) {
+        final String fallback = Prayer.reminder(title, text);
+        if (!Prefs.ai(c) || !Ai.available(c)) { speaker.speak(fallback); return; }
+        final String when = Prayer.when(title, text);
+        final String name = Prayer.name(title, text);
+        try {
+            aiPool.execute(new Runnable() {
+                @Override public void run() {
+                    String sentence = Ai.prayerSentence(c, name, when);
+                    if (sentence == null) sentence = fallback;
+                    if (Prefs.sp(c).getBoolean("geminiVoice", true)) {
+                        byte[] wav = Ai.geminiVoice(c, sentence);
+                        if (wav != null) { speaker.speakWav(wav); return; }
+                    }
+                    speaker.speak(sentence);
+                }
+            });
+        } catch (Throwable t) {
+            speaker.speak(fallback);
+        }
+    }
+
     private static final int OTHER = 0, MSG = 1, MAIL = 2;
 
     private static final class Item {
@@ -236,6 +259,10 @@ public class NotifService extends NotificationListenerService {
         if (custom && Prayer.isMawaqit(pkg, app) && Prayer.isReminder(ct, cx)) matchText = cx + " " + Prayer.REM;
         final AppCfg cfg = AppCfg.find(c, pkg, ct, matchText);
         if (cfg != null && cfg.ignore) return;
+        if (cfg != null && !cfg.empty() && cfg.phrase.trim().equals(Prayer.MARK)) {
+            speakPrayer(c, ct, cx);
+            return;
+        }
         if (cfg != null && !cfg.empty()) {
             String ph = cfg.expand(app, ct, cx);
             if (cfg.real) ph = (ph.isEmpty() ? "" : ph + ". ") + say;
