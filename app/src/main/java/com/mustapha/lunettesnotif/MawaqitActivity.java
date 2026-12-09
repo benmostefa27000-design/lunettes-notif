@@ -28,6 +28,13 @@ public class MawaqitActivity extends Activity {
     private String adhan = "";
     private RadioGroup gReminder, gTime;
     private TextView soundInfo;
+    private Speaker demoSpeaker;
+
+    @Override
+    protected void onDestroy() {
+        if (demoSpeaker != null) demoSpeaker.shutdown();
+        super.onDestroy();
+    }
 
     @Override
     protected void onCreate(Bundle b) {
@@ -98,6 +105,17 @@ public class MawaqitActivity extends Activity {
             @Override public void onClick(View v) { AppCfg.play(MawaqitActivity.this, adhan, null, null); }
         });
         root.addView(test);
+
+        Button demo = new Button(this);
+        demo.setText("Écouter un rappel (test, dans les lunettes)");
+        demo.setOnClickListener(new View.OnClickListener() {
+            @Override public void onClick(View v) {
+                if (demoSpeaker == null) demoSpeaker = new Speaker(MawaqitActivity.this, true);
+                String[] ps = {"Fajr", "Dhuhr", "Asr", "Maghrib", "Isha"};
+                demoSpeaker.speak(Prayer.reminder(ps[new java.util.Random().nextInt(5)], "dans 10 minutes"));
+            }
+        });
+        root.addView(demo);
 
         Button save = new Button(this);
         save.setText("1. Enregistrer");
