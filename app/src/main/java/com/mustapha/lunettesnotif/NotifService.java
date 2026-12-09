@@ -256,8 +256,11 @@ public class NotifService extends NotificationListenerService {
         Rules.log(c, app, ct, cx);
         Item it = new Item(app, ct, cx, say, kind);
         String matchText = cx;
-        if (custom && Prayer.isMawaqit(pkg, app) && Prayer.isReminder(ct, cx)) matchText = cx + " " + Prayer.REM;
+        final boolean isMwq = Prayer.isMawaqit(pkg, app);
+        boolean rem = false;
+        if (isMwq) { rem = Prayer.isReminder(ct, cx); if (custom && rem) matchText = cx + " " + Prayer.REM; }
         final AppCfg cfg = AppCfg.find(c, pkg, ct, matchText);
+        if (isMwq) Journal.add(c, app, ct + " | " + cx, "ℹ️ Mawaqit lue : " + (rem ? "RAPPEL" : "HEURE") + ", réglages Mawaqit " + (custom ? "présents" : "ABSENTS") + ", règle : " + (cfg == null ? "aucune" : cfg.empty() ? "vide" : cfg.phrase.trim().equals(Prayer.MARK) ? "phrase IA" : cfg.sound != null && !cfg.sound.isEmpty() ? "son/adhan" : "texte réel"));
         if (cfg != null && cfg.ignore) { Journal.add(c, app, ct, "règle « ne rien lire » de cette appli"); return; }
         if (cfg != null && !cfg.empty() && cfg.phrase.trim().equals(Prayer.MARK)) {
             speakPrayer(c, ct, cx);
