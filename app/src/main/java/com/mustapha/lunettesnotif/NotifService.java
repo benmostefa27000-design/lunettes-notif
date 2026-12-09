@@ -136,7 +136,7 @@ public class NotifService extends NotificationListenerService {
             }
         } finally { cur.close(); }
         if (say == null) return;
-        if (Prefs.onlyGlasses(c) && !Util.glassesActive(c)) { Journal.add(c, appLabel(pkg), "", "lunettes non connectées"); return; }
+        if (Prefs.onlyGlasses(c) && !Util.glassesActive(c)) { Journal.add(c, "Agenda", "", "lunettes non connectées"); return; }
         AudioManager am = (AudioManager) getSystemService(Context.AUDIO_SERVICE);
         int mode = am.getMode();
         if (mode == AudioManager.MODE_IN_CALL || mode == AudioManager.MODE_IN_COMMUNICATION
