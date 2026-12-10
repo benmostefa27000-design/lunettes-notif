@@ -43,7 +43,7 @@ final class Speaker {
     private final AudioManager am;
     private final Handler main = new Handler(Looper.getMainLooper());
     private final AudioAttributes attrs = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_MEDIA)
+            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
             .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
             .build();
 
