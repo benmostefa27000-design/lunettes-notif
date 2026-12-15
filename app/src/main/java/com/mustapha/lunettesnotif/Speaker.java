@@ -50,8 +50,9 @@ final class Speaker {
 
     /** Mode précis: la voix passe sur le flux « alarme » (volume à part), les médias sont baissés à la main. */
     static AudioAttributes speechAttrs(Context c) {
+        // USAGE_MEDIA: même volume que la musique/vidéo, qui sort normalement dans les lunettes
         return new AudioAttributes.Builder()
-                .setUsage(precise(c) && !pauseMode(c) ? AudioAttributes.USAGE_MEDIA : AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setUsage(AudioAttributes.USAGE_MEDIA)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build();
     }
