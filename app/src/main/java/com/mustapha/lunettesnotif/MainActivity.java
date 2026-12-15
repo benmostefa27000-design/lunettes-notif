@@ -283,15 +283,15 @@ public class MainActivity extends Activity {
         root.addView(dk);
 
         final TextView svLabel = label("", false);
-        svLabel.setText("Renfort de la voix pendant la baisse (0 = aucun) : " + Prefs.sp(c).getInt("speechVol", 15) + " dB");
+        svLabel.setText("Voix des notifs : réglage fin (0 = même volume qu'avant la baisse) : +" + Prefs.sp(c).getInt("speechTrim", 0) + " dB");
         root.addView(svLabel);
         SeekBar spv = new SeekBar(this);
-        spv.setMax(20);
-        spv.setProgress(Math.min(20, Prefs.sp(c).getInt("speechVol", 15)));
+        spv.setMax(10);
+        spv.setProgress(Prefs.sp(c).getInt("speechTrim", 0));
         spv.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
-                svLabel.setText("Renfort de la voix pendant la baisse (0 = aucun) : " + p + " dB");
-                if (user) Prefs.sp(MainActivity.this).edit().putInt("speechVol", p).apply();
+                svLabel.setText("Voix des notifs : réglage fin (0 = même volume qu'avant la baisse) : +" + p + " dB");
+                if (user) Prefs.sp(MainActivity.this).edit().putInt("speechTrim", p).apply();
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}

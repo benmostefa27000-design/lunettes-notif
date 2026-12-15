@@ -572,14 +572,17 @@ final class Speaker {
     }
 
     /** Renforce la voix (gain en dB) pour qu'elle reste audible quand les médias sont baissés. */
+    static volatile float DUCK_RATIO = 1f;
+
     static void boost(Context c, android.media.MediaPlayer mp) {
         try {
             if (!precise(c)) return;
-            int db = c.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getInt("speechVol", 15);
+            int trim = c.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getInt("speechTrim", 0);
+            double db = 20 * Math.log10(Math.max(1f, DUCK_RATIO)) + trim;
+            db = Math.min(db, 24);
             if (db <= 0) return;
-            db = Math.min(db, 20);
             android.media.audiofx.LoudnessEnhancer le = new android.media.audiofx.LoudnessEnhancer(mp.getAudioSessionId());
-            le.setTargetGain(db * 100);
+            le.setTargetGain((int) (db * 100));
             le.setEnabled(true);
         } catch (Throwable ignored) { }
     }
@@ -595,6 +598,7 @@ final class Speaker {
             musicBefore = cur;
             musicDucked = Math.max(1, Math.round(cur * d / 100f));
             if (musicDucked < cur) am.setStreamVolume(AudioManager.STREAM_MUSIC, musicDucked, 0); else musicDucked = cur;
+            DUCK_RATIO = cur / (float) Math.max(1, musicDucked);
             DUCKING = true;
         } catch (Throwable ignored) { }
     }
@@ -607,6 +611,7 @@ final class Speaker {
         } catch (Throwable ignored) { }
         musicBefore = musicDucked = alarmBefore = alarmSet = -1;
         DUCKING = false;
+        DUCK_RATIO = 1f;
     }
 
     private void requestFocus() {
