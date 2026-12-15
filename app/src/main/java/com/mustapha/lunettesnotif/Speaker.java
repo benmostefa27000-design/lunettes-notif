@@ -679,14 +679,7 @@ final class Speaker {
                     }
                 }
             }
-            boolean keyPaused = false;
-            if (pausedByUs.isEmpty() && am.isMusicActive()) {
-                // l'appli n'expose pas de session exploitable: touche « pause » média universelle
-                am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE));
-                am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE));
-                keyPaused = true;
-                keyPausedFlag = true;
-            }
+            boolean keyPaused = false; // touche média retirée: elle coupait notre propre lecture
             int mv = am.getStreamVolume(AudioManager.STREAM_MUSIC), mx = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
             Journal.add(ctx, "Voix", "", "ℹ️ volume média " + mv + "/" + mx + " · pause de " + pausedByUs.size()
                     + " média(s)" + (keyPaused ? " + touche pause" : "") + " · sessions : " + (dbg.length() == 0 ? "aucune" : dbg.toString().trim()));
@@ -697,7 +690,7 @@ final class Speaker {
 
     private void resumeMedia() {
         final java.util.List<android.media.session.MediaController> list;
-        if (keyPausedFlag) {
+        if (false && keyPausedFlag) {
             keyPausedFlag = false;
             main.postDelayed(new Runnable() {
                 @Override public void run() {
