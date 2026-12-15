@@ -51,7 +51,7 @@ final class Speaker {
     /** Mode précis: la voix passe sur le flux « alarme » (volume à part), les médias sont baissés à la main. */
     static AudioAttributes speechAttrs(Context c) {
         return new AudioAttributes.Builder()
-                .setUsage(precise(c) ? AudioAttributes.USAGE_ALARM : AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setUsage(precise(c) ? AudioAttributes.USAGE_MEDIA : AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build();
     }
@@ -489,6 +489,7 @@ final class Speaker {
             final android.media.MediaPlayer mp = new android.media.MediaPlayer();
             curMp = mp;
             mp.setAudioAttributes(speechAttrs(ctx));
+            boost(ctx, mp);
             mp.setDataSource(f.getAbsolutePath());
             android.media.AudioDeviceInfo dev = Util.glassesDevice(ctx);
             if (dev != null && android.os.Build.VERSION.SDK_INT >= 28) mp.setPreferredDevice(dev);
@@ -570,6 +571,18 @@ final class Speaker {
         if (pending == 0) abandonFocus();
     }
 
+    /** Renforce la voix (gain en dB) pour qu'elle reste audible quand les médias sont baissés. */
+    static void boost(Context c, android.media.MediaPlayer mp) {
+        try {
+            if (!precise(c)) return;
+            int db = c.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getInt("speechVol", 15);
+            if (db <= 0) return;
+            android.media.audiofx.LoudnessEnhancer le = new android.media.audiofx.LoudnessEnhancer(mp.getAudioSessionId());
+            le.setTargetGain(db * 100);
+            le.setEnabled(true);
+        } catch (Throwable ignored) { }
+    }
+
     private int musicBefore = -1, musicDucked = -1, alarmBefore = -1, alarmSet = -1;
 
     /** Mode précis: médias à D % de leur niveau, voix sur le flux alarme à P % (valeurs réglables). */
@@ -577,17 +590,10 @@ final class Speaker {
         try {
             android.content.SharedPreferences p = ctx.getSharedPreferences("lunettes", Context.MODE_PRIVATE);
             int d = p.getInt("duckPct", 15);
-            int v = p.getInt("speechVol", 70);
             int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
             musicBefore = cur;
             musicDucked = Math.max(1, Math.round(cur * d / 100f));
             if (musicDucked < cur) am.setStreamVolume(AudioManager.STREAM_MUSIC, musicDucked, 0); else musicDucked = cur;
-            if (v > 0) {
-                int amax = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
-                alarmBefore = am.getStreamVolume(AudioManager.STREAM_ALARM);
-                alarmSet = Math.max(1, (int) Math.ceil(amax * v / 100.0));
-                am.setStreamVolume(AudioManager.STREAM_ALARM, alarmSet, 0);
-            }
             DUCKING = true;
         } catch (Throwable ignored) { }
     }
@@ -596,9 +602,6 @@ final class Speaker {
         try {
             if (musicBefore >= 0 && am.getStreamVolume(AudioManager.STREAM_MUSIC) == musicDucked) {
                 am.setStreamVolume(AudioManager.STREAM_MUSIC, musicBefore, 0);
-            }
-            if (alarmBefore >= 0 && am.getStreamVolume(AudioManager.STREAM_ALARM) == alarmSet) {
-                am.setStreamVolume(AudioManager.STREAM_ALARM, alarmBefore, 0);
             }
         } catch (Throwable ignored) { }
         musicBefore = musicDucked = alarmBefore = alarmSet = -1;

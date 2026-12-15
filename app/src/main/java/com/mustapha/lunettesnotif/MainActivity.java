@@ -265,7 +265,7 @@ public class MainActivity extends Activity {
         });
         root.addView(mv);
 
-        root.addView(toggle("Baisse précise des médias (marche avec toutes les applis, YouTube Pro compris)", Prefs.sp(c).getBoolean("preciseDuck", false), "preciseDuck"));
+        root.addView(toggle("Baisse précise des médias (toutes applis, expérimental)", Prefs.sp(c).getBoolean("preciseDuck", false), "preciseDuck"));
         final TextView dkLabel = label("", false);
         dkLabel.setText("Médias pendant une notification : " + Prefs.sp(c).getInt("duckPct", 15) + " % de leur volume");
         root.addView(dkLabel);
@@ -283,14 +283,14 @@ public class MainActivity extends Activity {
         root.addView(dk);
 
         final TextView svLabel = label("", false);
-        svLabel.setText("Volume de la voix des notifications (0 = ne pas toucher) : " + Prefs.sp(c).getInt("speechVol", 70) + " %");
+        svLabel.setText("Renfort de la voix pendant la baisse (0 = aucun) : " + Prefs.sp(c).getInt("speechVol", 15) + " dB");
         root.addView(svLabel);
         SeekBar spv = new SeekBar(this);
-        spv.setMax(100);
-        spv.setProgress(Prefs.sp(c).getInt("speechVol", 70));
+        spv.setMax(20);
+        spv.setProgress(Prefs.sp(c).getInt("speechVol", 15));
         spv.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
-                svLabel.setText("Volume de la voix des notifications (0 = ne pas toucher) : " + p + " %");
+                svLabel.setText("Renfort de la voix pendant la baisse (0 = aucun) : " + p + " dB");
                 if (user) Prefs.sp(MainActivity.this).edit().putInt("speechVol", p).apply();
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}
