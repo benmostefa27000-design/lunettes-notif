@@ -100,7 +100,11 @@ public class NotifService extends NotificationListenerService {
         super.onListenerConnected();
         handler.removeCallbacks(agendaTick);
         handler.postDelayed(agendaTick, 15000);
+        if (volumeGuard == null) volumeGuard = new VolumeGuard(this);
+        volumeGuard.start();
     }
+
+    private VolumeGuard volumeGuard;
 
     /** Rappel automatique: un rendez-vous commence dans ~10 minutes. */
     private void agendaCheck() {
@@ -146,6 +150,7 @@ public class NotifService extends NotificationListenerService {
 
     @Override
     public void onDestroy() {
+        if (volumeGuard != null) volumeGuard.stop();
         handler.removeCallbacks(agendaTick);
         handler.removeCallbacks(flushRunnable);
         aiPool.shutdownNow();

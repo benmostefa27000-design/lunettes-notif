@@ -247,6 +247,24 @@ public class MainActivity extends Activity {
         });
         root.addView(sb);
 
+        root.addView(label("Volume minimum (anti-oubli)", true));
+        root.addView(toggle("Empêcher le volume de descendre trop bas (lunettes connectées)", Prefs.sp(c).getBoolean("minVolOn", true), "minVolOn"));
+        final TextView mvLabel = label("", false);
+        mvLabel.setText("Volume minimum : " + Prefs.sp(c).getInt("minVol", 35) + " %");
+        root.addView(mvLabel);
+        SeekBar mv = new SeekBar(this);
+        mv.setMax(80);
+        mv.setProgress(Prefs.sp(c).getInt("minVol", 35));
+        mv.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                mvLabel.setText("Volume minimum : " + p + " %");
+                if (user) Prefs.sp(MainActivity.this).edit().putInt("minVol", p).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        root.addView(mv);
+
         // --- Voix ---
         root.addView(label("Voix", true));
         root.addView(label("Par défaut, la meilleure voix française installée est utilisée. Pour une voix plus naturelle, télécharge une voix Google « haute qualité » dans les réglages vocaux.", false));
