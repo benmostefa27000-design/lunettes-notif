@@ -268,10 +268,10 @@ public class MainActivity extends Activity {
         final TextView svLabel = label("", false);
         svLabel.setText("Volume des notifications (monte pendant la lecture, 0 = ne pas toucher) : " + Prefs.sp(c).getInt("speechVol", 60) + " %");
         root.addView(svLabel);
-        SeekBar sv = new SeekBar(this);
-        sv.setMax(100);
-        sv.setProgress(Prefs.sp(c).getInt("speechVol", 60));
-        sv.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+        SeekBar spv = new SeekBar(this);
+        spv.setMax(100);
+        spv.setProgress(Prefs.sp(c).getInt("speechVol", 60));
+        spv.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
                 svLabel.setText("Volume des notifications (monte pendant la lecture, 0 = ne pas toucher) : " + p + " %");
                 if (user) Prefs.sp(MainActivity.this).edit().putInt("speechVol", p).apply();
@@ -279,7 +279,7 @@ public class MainActivity extends Activity {
             @Override public void onStartTrackingTouch(SeekBar s) {}
             @Override public void onStopTrackingTouch(SeekBar s) {}
         });
-        root.addView(sv);
+        root.addView(spv);
 
         // --- Voix ---
         root.addView(label("Voix", true));
