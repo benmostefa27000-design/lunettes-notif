@@ -26,8 +26,8 @@ import java.util.Map;
 public class NotifService extends NotificationListenerService {
     private static final String TAG = "LunettesNotif";
 
-    private static final long QUIET_MS = 4000;  // on attend 4 s sans nouvelle notif avant de lire
-    private static final long MAX_MS = 15000;   // ...mais jamais plus de 15 s au total
+    private static final long QUIET_MS = 1200;  // on attend 1,2 s sans nouvelle notif avant de lire (regroupe les rafales)
+    private static final long MAX_MS = 3000;    // ...mais jamais plus de 3 s au total
 
     /** Rappel de priere: phrase ecrite par l'IA + voix Gemini, avec repli sur les phrases et la voix du telephone. */
     private void speakPrayer(final Context c, final String title, final String text) {
@@ -94,6 +94,17 @@ public class NotifService extends NotificationListenerService {
             handler.postDelayed(this, 60000);
         }
     };
+
+    @Override
+    public void onListenerDisconnected() {
+        super.onListenerDisconnected();
+        // Android a coupé la connexion aux notifications (économie de batterie...): on la redemande tout de suite
+        try {
+            if (android.os.Build.VERSION.SDK_INT >= 24) {
+                requestRebind(new android.content.ComponentName(this, NotifService.class));
+            }
+        } catch (Throwable ignored) { }
+    }
 
     @Override
     public void onListenerConnected() {
