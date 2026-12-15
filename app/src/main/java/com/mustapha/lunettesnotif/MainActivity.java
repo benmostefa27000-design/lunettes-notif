@@ -265,7 +265,7 @@ public class MainActivity extends Activity {
         });
         root.addView(mv);
 
-        root.addView(toggle("Baisse précise des médias (marche avec toutes les applis, YouTube Pro compris)", Prefs.sp(c).getBoolean("preciseDuck", true), "preciseDuck"));
+        root.addView(toggle("Baisse précise des médias (marche avec toutes les applis, YouTube Pro compris)", Prefs.sp(c).getBoolean("preciseDuck", false), "preciseDuck"));
         final TextView dkLabel = label("", false);
         dkLabel.setText("Médias pendant une notification : " + Prefs.sp(c).getInt("duckPct", 15) + " % de leur volume");
         root.addView(dkLabel);

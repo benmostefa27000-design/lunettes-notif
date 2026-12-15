@@ -45,7 +45,7 @@ final class Speaker {
     static volatile boolean DUCKING = false;
 
     static boolean precise(Context c) {
-        return c.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getBoolean("preciseDuck", true);
+        return c.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getBoolean("preciseDuck", false);
     }
 
     /** Mode précis: la voix passe sur le flux « alarme » (volume à part), les médias sont baissés à la main. */
