@@ -265,6 +265,22 @@ public class MainActivity extends Activity {
         });
         root.addView(mv);
 
+        final TextView svLabel = label("", false);
+        svLabel.setText("Volume des notifications (monte pendant la lecture, 0 = ne pas toucher) : " + Prefs.sp(c).getInt("speechVol", 60) + " %");
+        root.addView(svLabel);
+        SeekBar sv = new SeekBar(this);
+        sv.setMax(100);
+        sv.setProgress(Prefs.sp(c).getInt("speechVol", 60));
+        sv.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                svLabel.setText("Volume des notifications (monte pendant la lecture, 0 = ne pas toucher) : " + p + " %");
+                if (user) Prefs.sp(MainActivity.this).edit().putInt("speechVol", p).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        root.addView(sv);
+
         // --- Voix ---
         root.addView(label("Voix", true));
         root.addView(label("Par défaut, la meilleure voix française installée est utilisée. Pour une voix plus naturelle, télécharge une voix Google « haute qualité » dans les réglages vocaux.", false));

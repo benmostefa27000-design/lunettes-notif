@@ -561,7 +561,36 @@ final class Speaker {
         if (pending == 0) abandonFocus();
     }
 
+    private int boostedFrom = -1, boostedTo = -1;
+
+    /** Pendant la lecture, le volume média monte au moins au niveau choisi (la notif reste audible même si on a baissé). */
+    private void boostVolume() {
+        try {
+            int pct = ctx.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getInt("speechVol", 60);
+            if (pct <= 0) return;
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            int want = (int) Math.ceil(max * pct / 100.0);
+            int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            if (cur < want) {
+                boostedFrom = cur;
+                boostedTo = want;
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, want, 0);
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    private void restoreVolume() {
+        try {
+            if (boostedFrom >= 0 && am.getStreamVolume(AudioManager.STREAM_MUSIC) == boostedTo) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, boostedFrom, 0);
+            }
+        } catch (Throwable ignored) { }
+        boostedFrom = -1;
+        boostedTo = -1;
+    }
+
     private void requestFocus() {
+        boostVolume();
         try {
             focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
                     .setAudioAttributes(attrs)
@@ -573,6 +602,7 @@ final class Speaker {
     }
 
     private void abandonFocus() {
+        restoreVolume();
         try {
             if (focusReq != null) am.abandonAudioFocusRequest(focusReq);
         } catch (Throwable ignored) {
