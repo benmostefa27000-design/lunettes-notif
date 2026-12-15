@@ -577,15 +577,18 @@ final class Speaker {
 
     static void boost(Context c, android.media.MediaPlayer mp) {
         try {
-            if (!precise(c) || pauseMode(c)) return;
-            int trim = c.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getInt("speechTrim", 0);
-            double db = 20 * Math.log10(Math.max(1f, DUCK_RATIO)) + trim;
+            android.content.SharedPreferences p = c.getSharedPreferences("lunettes", Context.MODE_PRIVATE);
+            double db = p.getInt("voiceGain", 8);
+            if (precise(c) && !pauseMode(c)) db += 20 * Math.log10(Math.max(1f, DUCK_RATIO));
             db = Math.min(db, 24);
             if (db <= 0) return;
             android.media.audiofx.LoudnessEnhancer le = new android.media.audiofx.LoudnessEnhancer(mp.getAudioSessionId());
             le.setTargetGain((int) (db * 100));
             le.setEnabled(true);
-        } catch (Throwable ignored) { }
+            Journal.add(c, "Voix", "", "ℹ️ renfort appliqué : +" + Math.round(db) + " dB");
+        } catch (Throwable t) {
+            Journal.add(c, "Voix", "", "⚠ renfort impossible : " + t);
+        }
     }
 
     private int musicBefore = -1, musicDucked = -1, alarmBefore = -1, alarmSet = -1;
@@ -628,9 +631,12 @@ final class Speaker {
                     (android.media.session.MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
             java.util.List<android.media.session.MediaController> cs =
                     msm.getActiveSessions(new android.content.ComponentName(ctx, NotifService.class));
+            StringBuilder dbg = new StringBuilder();
             synchronized (pausedByUs) {
                 pausedByUs.clear();
                 for (android.media.session.MediaController mc : cs) {
+                    android.media.session.PlaybackState ps0 = mc.getPlaybackState();
+                    dbg.append(mc.getPackageName()).append(':').append(ps0 == null ? "?" : ps0.getState()).append(' ');
                     android.media.session.PlaybackState ps = mc.getPlaybackState();
                     if (!mc.getPackageName().equals(ctx.getPackageName()) && ps != null
                             && ps.getState() == android.media.session.PlaybackState.STATE_PLAYING) {
@@ -639,7 +645,12 @@ final class Speaker {
                     }
                 }
             }
-        } catch (Throwable ignored) { }
+            int mv = am.getStreamVolume(AudioManager.STREAM_MUSIC), mx = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            Journal.add(ctx, "Voix", "", "ℹ️ volume média " + mv + "/" + mx + " · pause de " + pausedByUs.size()
+                    + " média(s) · sessions : " + (dbg.length() == 0 ? "aucune" : dbg.toString().trim()));
+        } catch (Throwable t) {
+            Journal.add(ctx, "Voix", "", "⚠ pause impossible : " + t);
+        }
     }
 
     private void resumeMedia() {
