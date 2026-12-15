@@ -265,15 +265,32 @@ public class MainActivity extends Activity {
         });
         root.addView(mv);
 
+        root.addView(toggle("Baisse précise des médias (marche avec toutes les applis, YouTube Pro compris)", Prefs.sp(c).getBoolean("preciseDuck", true), "preciseDuck"));
+        final TextView dkLabel = label("", false);
+        dkLabel.setText("Médias pendant une notification : " + Prefs.sp(c).getInt("duckPct", 15) + " % de leur volume");
+        root.addView(dkLabel);
+        SeekBar dk = new SeekBar(this);
+        dk.setMax(60);
+        dk.setProgress(Prefs.sp(c).getInt("duckPct", 15));
+        dk.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                dkLabel.setText("Médias pendant une notification : " + p + " % de leur volume");
+                if (user) Prefs.sp(MainActivity.this).edit().putInt("duckPct", p).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        root.addView(dk);
+
         final TextView svLabel = label("", false);
-        svLabel.setText("Volume des notifications (monte pendant la lecture, 0 = ne pas toucher) : " + Prefs.sp(c).getInt("speechVol", 60) + " %");
+        svLabel.setText("Volume de la voix des notifications (0 = ne pas toucher) : " + Prefs.sp(c).getInt("speechVol", 70) + " %");
         root.addView(svLabel);
         SeekBar spv = new SeekBar(this);
         spv.setMax(100);
-        spv.setProgress(Prefs.sp(c).getInt("speechVol", 60));
+        spv.setProgress(Prefs.sp(c).getInt("speechVol", 70));
         spv.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
-                svLabel.setText("Volume des notifications (monte pendant la lecture, 0 = ne pas toucher) : " + p + " %");
+                svLabel.setText("Volume de la voix des notifications (0 = ne pas toucher) : " + p + " %");
                 if (user) Prefs.sp(MainActivity.this).edit().putInt("speechVol", p).apply();
             }
             @Override public void onStartTrackingTouch(SeekBar s) {}

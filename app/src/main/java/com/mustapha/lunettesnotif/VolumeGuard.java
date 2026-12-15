@@ -45,7 +45,7 @@ final class VolumeGuard {
     private void check() {
         try {
             if (!Prefs.sp(c).getBoolean("minVolOn", true)) return;
-            if (!Util.glassesActive(c)) return;
+            if (Speaker.DUCKING || !Util.glassesActive(c)) return;
             int pct = Prefs.sp(c).getInt("minVol", 35);
             int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
             int min = (int) Math.ceil(max * pct / 100.0);

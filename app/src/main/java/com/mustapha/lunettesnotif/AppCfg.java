@@ -131,7 +131,7 @@ final class AppCfg {
                 }
             });
             mp.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setUsage(Speaker.precise(c) ? AudioAttributes.USAGE_ALARM : AudioAttributes.USAGE_MEDIA)
                     .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION).build());
             mp.setDataSource(c, Uri.parse(uri));
             mp.setOnCompletionListener(new MediaPlayer.OnCompletionListener() {

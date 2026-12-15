@@ -42,10 +42,19 @@ final class Speaker {
     private final Context ctx;
     private final AudioManager am;
     private final Handler main = new Handler(Looper.getMainLooper());
-    private final AudioAttributes attrs = new AudioAttributes.Builder()
-            .setUsage(AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
-            .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-            .build();
+    static volatile boolean DUCKING = false;
+
+    static boolean precise(Context c) {
+        return c.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getBoolean("preciseDuck", true);
+    }
+
+    /** Mode précis: la voix passe sur le flux « alarme » (volume à part), les médias sont baissés à la main. */
+    static AudioAttributes speechAttrs(Context c) {
+        return new AudioAttributes.Builder()
+                .setUsage(precise(c) ? AudioAttributes.USAGE_ALARM : AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build();
+    }
 
     private TextToSpeech tts;
     private boolean ready = false;
@@ -96,7 +105,7 @@ final class Speaker {
                         }
                         return;
                     }
-                    tts.setAudioAttributes(attrs);
+                    tts.setAudioAttributes(speechAttrs(ctx));
                     int r = tts.setLanguage(Locale.getDefault());
                     if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) {
                         tts.setLanguage(Locale.FRENCH);
@@ -479,7 +488,7 @@ final class Speaker {
         try {
             final android.media.MediaPlayer mp = new android.media.MediaPlayer();
             curMp = mp;
-            mp.setAudioAttributes(attrs);
+            mp.setAudioAttributes(speechAttrs(ctx));
             mp.setDataSource(f.getAbsolutePath());
             android.media.AudioDeviceInfo dev = Util.glassesDevice(ctx);
             if (dev != null && android.os.Build.VERSION.SDK_INT >= 28) mp.setPreferredDevice(dev);
@@ -561,39 +570,46 @@ final class Speaker {
         if (pending == 0) abandonFocus();
     }
 
-    private int boostedFrom = -1, boostedTo = -1;
+    private int musicBefore = -1, musicDucked = -1, alarmBefore = -1, alarmSet = -1;
 
-    /** Pendant la lecture, le volume média monte au moins au niveau choisi (la notif reste audible même si on a baissé). */
-    private void boostVolume() {
+    /** Mode précis: médias à D % de leur niveau, voix sur le flux alarme à P % (valeurs réglables). */
+    private void duckAll() {
         try {
-            int pct = ctx.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getInt("speechVol", 60);
-            if (pct <= 0) return;
-            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
-            int want = (int) Math.ceil(max * pct / 100.0);
+            android.content.SharedPreferences p = ctx.getSharedPreferences("lunettes", Context.MODE_PRIVATE);
+            int d = p.getInt("duckPct", 15);
+            int v = p.getInt("speechVol", 70);
             int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
-            if (cur < want) {
-                boostedFrom = cur;
-                boostedTo = want;
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, want, 0);
+            musicBefore = cur;
+            musicDucked = Math.max(1, Math.round(cur * d / 100f));
+            if (musicDucked < cur) am.setStreamVolume(AudioManager.STREAM_MUSIC, musicDucked, 0); else musicDucked = cur;
+            if (v > 0) {
+                int amax = am.getStreamMaxVolume(AudioManager.STREAM_ALARM);
+                alarmBefore = am.getStreamVolume(AudioManager.STREAM_ALARM);
+                alarmSet = Math.max(1, (int) Math.ceil(amax * v / 100.0));
+                am.setStreamVolume(AudioManager.STREAM_ALARM, alarmSet, 0);
             }
+            DUCKING = true;
         } catch (Throwable ignored) { }
     }
 
-    private void restoreVolume() {
+    private void restoreVolumes() {
         try {
-            if (boostedFrom >= 0 && am.getStreamVolume(AudioManager.STREAM_MUSIC) == boostedTo) {
-                am.setStreamVolume(AudioManager.STREAM_MUSIC, boostedFrom, 0);
+            if (musicBefore >= 0 && am.getStreamVolume(AudioManager.STREAM_MUSIC) == musicDucked) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, musicBefore, 0);
+            }
+            if (alarmBefore >= 0 && am.getStreamVolume(AudioManager.STREAM_ALARM) == alarmSet) {
+                am.setStreamVolume(AudioManager.STREAM_ALARM, alarmBefore, 0);
             }
         } catch (Throwable ignored) { }
-        boostedFrom = -1;
-        boostedTo = -1;
+        musicBefore = musicDucked = alarmBefore = alarmSet = -1;
+        DUCKING = false;
     }
 
     private void requestFocus() {
-        boostVolume();
+        if (precise(ctx)) { duckAll(); activateSession(); return; }
         try {
             focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
-                    .setAudioAttributes(attrs)
+                    .setAudioAttributes(speechAttrs(ctx))
                     .build();
             am.requestAudioFocus(focusReq);
         } catch (Throwable ignored) {
@@ -602,7 +618,7 @@ final class Speaker {
     }
 
     private void abandonFocus() {
-        restoreVolume();
+        restoreVolumes();
         try {
             if (focusReq != null) am.abandonAudioFocusRequest(focusReq);
         } catch (Throwable ignored) {
