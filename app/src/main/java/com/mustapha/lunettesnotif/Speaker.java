@@ -137,14 +137,19 @@ final class Speaker {
     private volatile Runnable extraStop;
 
     /** Pendant un son joue hors synthese vocale: volume / power / ecran touche l'arretent aussi. */
+    private volatile boolean holding = false, focusActive = false;
+
+    /** Son perso (adhan...): mêmes règles que la voix (pause des médias, volume, arrêt par bouton). */
     void hold(Runnable stopper) {
         extraStop = stopper;
-        main.post(new Runnable() { @Override public void run() { activateSession(); } });
+        holding = true;
+        main.post(new Runnable() { @Override public void run() { requestFocus(); } });
     }
 
     void release() {
         extraStop = null;
-        main.post(new Runnable() { @Override public void run() { deactivateSession(); } });
+        holding = false;
+        main.post(new Runnable() { @Override public void run() { if (pending == 0) abandonFocus(); } });
     }
 
     private void createSession() {
@@ -330,7 +335,8 @@ final class Speaker {
             synchronized (callbacks) { callbacks.clear(); }
             try { if (tts != null) tts.stop(); } catch (Throwable ignored) {}
             stopFiles();
-            abandonFocus();
+            holding = false;
+        abandonFocus();
             r = onStopped;
         }
         if (r != null) main.post(r);
@@ -715,6 +721,8 @@ final class Speaker {
     }
 
     private void requestFocus() {
+        if (focusActive) return;
+        focusActive = true;
         if (pauseMode(ctx)) {
             pauseMedia();
             raiseLevel();
@@ -740,6 +748,8 @@ final class Speaker {
     }
 
     private void abandonFocus() {
+        if (!focusActive || holding) return;
+        focusActive = false;
         lowerLevel();
         resumeMedia();
         restoreVolumes();
@@ -758,6 +768,7 @@ final class Speaker {
             tts.shutdown();
             tts = null;
         }
+        holding = false;
         abandonFocus();
         try {
             if (session != null) { session.release(); session = null; }

@@ -19,7 +19,7 @@ public class HistoryActivity extends Activity {
     protected void onCreate(Bundle b) {
         super.onCreate(b);
         if (getIntent().getBooleanExtra("drops", false)) {
-            setTitle("Notifs ignorées (et pourquoi)");
+            setTitle("Journal des notifications");
             List<String> rows2 = new ArrayList<>();
             for (String s : Journal.list(this)) {
                 String[] p = s.split("\t", -1);

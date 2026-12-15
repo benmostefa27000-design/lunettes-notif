@@ -36,7 +36,7 @@ public class NotifService extends NotificationListenerService {
         final String when = Prayer.when(title, text);
         final String name = Prayer.name(title, text);
         try {
-            aiPool.execute(new Runnable() {
+            prayerPool.execute(new Runnable() {
                 @Override public void run() {
                     String sentence = Ai.prayerSentence(c, name, when);
                     if (sentence == null) sentence = fallback;
@@ -67,6 +67,7 @@ public class NotifService extends NotificationListenerService {
     private final Map<String, String> seen = new HashMap<>();        // cle de notif -> contenu deja lu
     private final Map<String, Long> recentTitles = new HashMap<>();  // appli|titre -> derniere lecture
     private final ExecutorService aiPool = Executors.newSingleThreadExecutor();
+    private final ExecutorService prayerPool = Executors.newSingleThreadExecutor();
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final List<Item> buffer = new ArrayList<>();
     private long firstAt = 0;
@@ -165,6 +166,7 @@ public class NotifService extends NotificationListenerService {
         handler.removeCallbacks(agendaTick);
         handler.removeCallbacks(flushRunnable);
         aiPool.shutdownNow();
+        prayerPool.shutdownNow();
         if (speaker != null) speaker.shutdown();
         super.onDestroy();
     }
@@ -297,7 +299,8 @@ public class NotifService extends NotificationListenerService {
             speaker.speak(say);
             return;
         }
-        if (Prefs.priority(c) && Prefs.ai(c) && Ai.available(c)) {
+        Journal.add(c, app, ct, "✅ reçue → lecture");
+        if (kind != MSG && kind != MAIL && Prefs.priority(c) && Prefs.ai(c) && Ai.available(c)) {
             prioritize(it);
             return;
         }
@@ -307,6 +310,14 @@ public class NotifService extends NotificationListenerService {
 
     /** Priorite intelligente: l'IA trie. Urgent = lu tout de suite, pub = ignore, le reste = regroupe. */
     private void prioritize(final Item it) {
+        final boolean[] decided = {false};
+        handler.postDelayed(new Runnable() {
+            @Override public void run() {
+                if (decided[0]) return;
+                decided[0] = true;
+                enqueue(it); // l'IA est trop lente: on lit quand même
+            }
+        }, 3000);
         try {
             aiPool.execute(new Runnable() {
                 @Override public void run() {
@@ -315,6 +326,8 @@ public class NotifService extends NotificationListenerService {
                     final String k = cls == null ? "NORMAL" : cls;
                     handler.post(new Runnable() {
                         @Override public void run() {
+                            if (decided[0]) return;
+                            decided[0] = true;
                             if (k.equals("PUB") && !it.app.toLowerCase().contains("mail")) { Journal.add(NotifService.this, it.app, it.title, "classée pub par la priorité intelligente"); return; }
                             if (k.equals("URGENT")) {
                                 speakOne(it, true);

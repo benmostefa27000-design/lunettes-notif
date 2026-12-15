@@ -382,7 +382,7 @@ public class MainActivity extends Activity {
             }
         }));
 
-        root.addView(button("🔍 Notifs ignorées : voir pourquoi", new View.OnClickListener() {
+        root.addView(button("🔍 Journal : notifs reçues et ignorées", new View.OnClickListener() {
             @Override public void onClick(View v) {
                 Intent i = new Intent(MainActivity.this, HistoryActivity.class);
                 i.putExtra("drops", true);
