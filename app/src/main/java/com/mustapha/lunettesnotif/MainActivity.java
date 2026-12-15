@@ -287,7 +287,7 @@ public class MainActivity extends Activity {
         root.addView(svLabel);
         SeekBar spv = new SeekBar(this);
         spv.setMax(20);
-        spv.setProgress(Prefs.sp(c).getInt("speechVol", 15));
+        spv.setProgress(Math.min(20, Prefs.sp(c).getInt("speechVol", 15)));
         spv.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
             @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
                 svLabel.setText("Renfort de la voix pendant la baisse (0 = aucun) : " + p + " dB");

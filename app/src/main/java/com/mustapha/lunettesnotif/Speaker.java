@@ -577,6 +577,7 @@ final class Speaker {
             if (!precise(c)) return;
             int db = c.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getInt("speechVol", 15);
             if (db <= 0) return;
+            db = Math.min(db, 20);
             android.media.audiofx.LoudnessEnhancer le = new android.media.audiofx.LoudnessEnhancer(mp.getAudioSessionId());
             le.setTargetGain(db * 100);
             le.setEnabled(true);
