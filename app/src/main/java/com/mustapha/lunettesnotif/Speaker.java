@@ -51,7 +51,7 @@ final class Speaker {
     /** Mode précis: la voix passe sur le flux « alarme » (volume à part), les médias sont baissés à la main. */
     static AudioAttributes speechAttrs(Context c) {
         return new AudioAttributes.Builder()
-                .setUsage(precise(c) ? AudioAttributes.USAGE_MEDIA : AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
+                .setUsage(precise(c) && !pauseMode(c) ? AudioAttributes.USAGE_MEDIA : AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE)
                 .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
                 .build();
     }
@@ -576,7 +576,7 @@ final class Speaker {
 
     static void boost(Context c, android.media.MediaPlayer mp) {
         try {
-            if (!precise(c)) return;
+            if (!precise(c) || pauseMode(c)) return;
             int trim = c.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getInt("speechTrim", 0);
             double db = 20 * Math.log10(Math.max(1f, DUCK_RATIO)) + trim;
             db = Math.min(db, 24);
@@ -614,7 +614,51 @@ final class Speaker {
         DUCK_RATIO = 1f;
     }
 
+    private final java.util.List<android.media.session.MediaController> pausedByUs = new java.util.ArrayList<>();
+
+    static boolean pauseMode(Context c) {
+        return c.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getBoolean("pauseMedia", true);
+    }
+
+    /** Met en pause les médias en lecture (autres applis); ils repartent à la fin de la notification. */
+    private void pauseMedia() {
+        try {
+            android.media.session.MediaSessionManager msm =
+                    (android.media.session.MediaSessionManager) ctx.getSystemService(Context.MEDIA_SESSION_SERVICE);
+            java.util.List<android.media.session.MediaController> cs =
+                    msm.getActiveSessions(new android.content.ComponentName(ctx, NotifService.class));
+            synchronized (pausedByUs) {
+                pausedByUs.clear();
+                for (android.media.session.MediaController mc : cs) {
+                    android.media.session.PlaybackState ps = mc.getPlaybackState();
+                    if (!mc.getPackageName().equals(ctx.getPackageName()) && ps != null
+                            && ps.getState() == android.media.session.PlaybackState.STATE_PLAYING) {
+                        mc.getTransportControls().pause();
+                        pausedByUs.add(mc);
+                    }
+                }
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    private void resumeMedia() {
+        final java.util.List<android.media.session.MediaController> list;
+        synchronized (pausedByUs) {
+            if (pausedByUs.isEmpty()) return;
+            list = new java.util.ArrayList<>(pausedByUs);
+            pausedByUs.clear();
+        }
+        main.postDelayed(new Runnable() {
+            @Override public void run() {
+                for (android.media.session.MediaController mc : list) {
+                    try { mc.getTransportControls().play(); } catch (Throwable ignored) { }
+                }
+            }
+        }, 350);
+    }
+
     private void requestFocus() {
+        if (pauseMode(ctx)) { pauseMedia(); activateSession(); return; }
         if (precise(ctx)) { duckAll(); activateSession(); return; }
         try {
             focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -627,6 +671,7 @@ final class Speaker {
     }
 
     private void abandonFocus() {
+        resumeMedia();
         restoreVolumes();
         try {
             if (focusReq != null) am.abandonAudioFocusRequest(focusReq);

@@ -265,6 +265,7 @@ public class MainActivity extends Activity {
         });
         root.addView(mv);
 
+        root.addView(toggle("Mettre les médias en pause pendant la notification (recommandé)", Prefs.sp(c).getBoolean("pauseMedia", true), "pauseMedia"));
         root.addView(toggle("Baisse précise des médias (toutes applis, expérimental)", Prefs.sp(c).getBoolean("preciseDuck", false), "preciseDuck"));
         final TextView dkLabel = label("", false);
         dkLabel.setText("Médias pendant une notification : " + Prefs.sp(c).getInt("duckPct", 15) + " % de leur volume");
