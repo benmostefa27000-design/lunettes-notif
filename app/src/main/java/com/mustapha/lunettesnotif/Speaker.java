@@ -715,7 +715,19 @@ final class Speaker {
     }
 
     private void requestFocus() {
-        if (pauseMode(ctx)) { pauseMedia(); raiseLevel(); activateSession(); return; }
+        if (pauseMode(ctx)) {
+            pauseMedia();
+            raiseLevel();
+            try {
+                // les applis qui gèrent le focus audio (Lumo, etc.) se mettent en pause toutes seules, puis reprennent
+                focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+                        .setAudioAttributes(speechAttrs(ctx))
+                        .build();
+                am.requestAudioFocus(focusReq);
+            } catch (Throwable ignored) { }
+            activateSession();
+            return;
+        }
         if (precise(ctx)) { duckAll(); activateSession(); return; }
         try {
             focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
