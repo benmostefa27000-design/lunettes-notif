@@ -618,6 +618,34 @@ final class Speaker {
         DUCK_RATIO = 1f;
     }
 
+    private int lvlBefore = -1, lvlSet = -1;
+
+    /** Pendant la lecture, le volume monte au niveau choisi pour les notifications (s'il est plus bas). */
+    private void raiseLevel() {
+        try {
+            int pct = ctx.getSharedPreferences("lunettes", Context.MODE_PRIVATE).getInt("notifVol", 55);
+            if (pct <= 0) return;
+            int max = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
+            int want = (int) Math.ceil(max * pct / 100.0);
+            int cur = am.getStreamVolume(AudioManager.STREAM_MUSIC);
+            if (cur < want) {
+                lvlBefore = cur;
+                lvlSet = want;
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, want, 0);
+            }
+        } catch (Throwable ignored) { }
+    }
+
+    private void lowerLevel() {
+        try {
+            if (lvlBefore >= 0 && am.getStreamVolume(AudioManager.STREAM_MUSIC) == lvlSet) {
+                am.setStreamVolume(AudioManager.STREAM_MUSIC, lvlBefore, 0);
+            }
+        } catch (Throwable ignored) { }
+        lvlBefore = lvlSet = -1;
+    }
+
+    private volatile boolean keyPausedFlag = false;
     private final java.util.List<android.media.session.MediaController> pausedByUs = new java.util.ArrayList<>();
 
     static boolean pauseMode(Context c) {
@@ -645,9 +673,17 @@ final class Speaker {
                     }
                 }
             }
+            boolean keyPaused = false;
+            if (pausedByUs.isEmpty() && am.isMusicActive()) {
+                // l'appli n'expose pas de session exploitable: touche « pause » média universelle
+                am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE));
+                am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PAUSE));
+                keyPaused = true;
+                keyPausedFlag = true;
+            }
             int mv = am.getStreamVolume(AudioManager.STREAM_MUSIC), mx = am.getStreamMaxVolume(AudioManager.STREAM_MUSIC);
             Journal.add(ctx, "Voix", "", "ℹ️ volume média " + mv + "/" + mx + " · pause de " + pausedByUs.size()
-                    + " média(s) · sessions : " + (dbg.length() == 0 ? "aucune" : dbg.toString().trim()));
+                    + " média(s)" + (keyPaused ? " + touche pause" : "") + " · sessions : " + (dbg.length() == 0 ? "aucune" : dbg.toString().trim()));
         } catch (Throwable t) {
             Journal.add(ctx, "Voix", "", "⚠ pause impossible : " + t);
         }
@@ -655,6 +691,15 @@ final class Speaker {
 
     private void resumeMedia() {
         final java.util.List<android.media.session.MediaController> list;
+        if (keyPausedFlag) {
+            keyPausedFlag = false;
+            main.postDelayed(new Runnable() {
+                @Override public void run() {
+                    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, android.view.KeyEvent.KEYCODE_MEDIA_PLAY));
+                    am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, android.view.KeyEvent.KEYCODE_MEDIA_PLAY));
+                }
+            }, 350);
+        }
         synchronized (pausedByUs) {
             if (pausedByUs.isEmpty()) return;
             list = new java.util.ArrayList<>(pausedByUs);
@@ -670,7 +715,7 @@ final class Speaker {
     }
 
     private void requestFocus() {
-        if (pauseMode(ctx)) { pauseMedia(); activateSession(); return; }
+        if (pauseMode(ctx)) { pauseMedia(); raiseLevel(); activateSession(); return; }
         if (precise(ctx)) { duckAll(); activateSession(); return; }
         try {
             focusReq = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
@@ -683,6 +728,7 @@ final class Speaker {
     }
 
     private void abandonFocus() {
+        lowerLevel();
         resumeMedia();
         restoreVolumes();
         try {

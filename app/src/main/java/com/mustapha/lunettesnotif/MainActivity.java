@@ -283,6 +283,22 @@ public class MainActivity extends Activity {
         });
         root.addView(dk);
 
+        final TextView nvLabel = label("", false);
+        nvLabel.setText("Volume des notifications (0 = ne pas toucher) : " + Prefs.sp(c).getInt("notifVol", 55) + " %");
+        root.addView(nvLabel);
+        SeekBar nvb = new SeekBar(this);
+        nvb.setMax(100);
+        nvb.setProgress(Prefs.sp(c).getInt("notifVol", 55));
+        nvb.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override public void onProgressChanged(SeekBar s, int p, boolean user) {
+                nvLabel.setText("Volume des notifications (0 = ne pas toucher) : " + p + " %");
+                if (user) Prefs.sp(MainActivity.this).edit().putInt("notifVol", p).apply();
+            }
+            @Override public void onStartTrackingTouch(SeekBar s) {}
+            @Override public void onStopTrackingTouch(SeekBar s) {}
+        });
+        root.addView(nvb);
+
         final TextView svLabel = label("", false);
         svLabel.setText("Renfort de la voix des notifs : +" + Prefs.sp(c).getInt("voiceGain", 8) + " dB");
         root.addView(svLabel);
